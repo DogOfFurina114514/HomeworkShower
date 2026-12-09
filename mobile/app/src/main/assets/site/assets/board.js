@@ -21,6 +21,7 @@
   const accountPanel = document.getElementById("account-panel");
   const accountEmail = document.getElementById("account-email");
   const accountRole = document.getElementById("account-role");
+  const manageHolidaysLink = document.getElementById("manage-holidays-link");
   const logoutButton = document.getElementById("logout-button");
   const timemachineButton = document.getElementById("timemachine-button");
   const backButton = document.getElementById("back-button");
@@ -74,11 +75,17 @@
     if (!statusEl) return;
     statusEl.textContent = message;
     statusEl.classList.toggle("status--error", isError);
+    statusEl.classList.remove("status--board-summary");
     statusEl.hidden = !message;
   }
 
+  function showBoardSummary(message) {
+    showStatus(message);
+    statusEl?.classList.add("status--board-summary");
+  }
+
   function renderEmpty(message) {
-    boardEl.classList.remove("homework-board--prompt");
+    boardEl.classList.remove("homework-board--prompt", "homework-board--measuring");
     boardEl.innerHTML = `
       <div class="homework-empty-state">
         <m3e-icon variant="outlined" name="assignment"></m3e-icon>
@@ -88,6 +95,7 @@
 
   /** 时光机刚进来时：不加载任何一天，提示居中显示，等用户选日期 */
   function showPickPrompt() {
+    boardEl.classList.remove("homework-board--measuring");
     boardEl.classList.add("homework-board--prompt");
     boardEl.innerHTML = `
       <div class="homework-empty-state homework-empty-state--prompt">
@@ -559,7 +567,7 @@
     selectedId = null;
     // 主界面只列未过期的作业 —— 这里每一条都可以改
     canManage = Boolean(profile && hs.canEditToday(profile));
-    showStatus(
+    showBoardSummary(
       (pending.length === rows.length
         ? `${formatDateLabel(batch)} · 共 ${pending.length} 条作业`
         : `${formatDateLabel(batch)} · ${pending.length} 条未过期（另有 ${rows.length - pending.length} 条已过期，可去时光机查看）`) +
@@ -571,12 +579,22 @@
 
   async function loadDate(date) {
     const dateInput = document.getElementById("date-input");
-    if (dateInput) dateInput.value = formatDateLabel(date);
+    if (dateInput) dateInput.value = date ? formatDateLabel(date) : "";
     const url = new URL(location.href);
-    url.searchParams.set("date", date);
+    if (date) url.searchParams.set("date", date);
+    else url.searchParams.delete("date");
     history.replaceState(null, "", url);
+    window.hsHolidays?.setBoardDate(date);
+    currentDate = date;
+    selectedId = null;
+    if (!date) {
+      currentRows = [];
+      showPickPrompt();
+      return;
+    }
 
     if (!availableDates.includes(date)) {
+      currentRows = [];
       renderEmpty("这一天没有作业记录");
       showStatus(availableDates[0] ? `最近一次发布是 ${formatDateLabel(availableDates[0])}。` : "后端还没有任何作业记录。");
       return;
@@ -586,14 +604,13 @@
     const rows = await fetchDay(date);
     if (!rows) return;
     await layoutReady();
+    if (date !== currentDate) return;
     currentRows = rows;
-    currentDate = date;
-    selectedId = null;
     // 时光机也能改：只要这一天的作业还没过期（后端 RLS 与这里同一套判定）。
     // 已过期的行不带 homework-item--clickable，点了不会进选中态。
     canManage = Boolean(profile && hs.canEditToday(profile));
     const editableCount = rows.filter((row) => !isRowExpired(row)).length;
-    showStatus(
+    showBoardSummary(
       `${formatDateLabel(date)} · 共 ${rows.length} 条作业` +
         (canManage
           ? editableCount
@@ -602,55 +619,20 @@
           : ""),
     );
     await prefetchAttachments(rows);
-    renderBoard(rows);
+    if (date === currentDate) renderBoard(rows);
   }
 
-  /**
-   * 时光机顶栏的日期字段：只在启动时绑定一次。
-   *
-   * 为什么不能写在 renderBoard 里 —— 那里在没有作业记录时会提前 return，
-   * 绑定就永远不会执行，于是"点任意处打开日历"时灵时不灵。
-   *
-   * 两个坑（都踩过）：
-   *   1. 不能在 click 里同步调 iconButton.click()。M3E 在 document 上挂了"点浮层外面
-   *      就关掉"的处理器，同步转发时它把这同一次点击也当成"外面"，刚打开的日历
-   *      立刻又被关掉（画面表现为点了没反应）。要等本轮事件走完再转发。
-   *   2. 判断"点的是不是右侧图标"要用 composedPath：input 在 M3E 的 shadow DOM 里，
-   *      事件冒泡到外面时 target 会被重定向成 m3e-form-field，closest() 永远匹配不上。
-   */
   function setupDateField() {
     const dateField = document.getElementById("date-field");
     const picker = document.getElementById("date-picker");
     if (!dateField || !picker) return;
 
-    const iconButton = dateField.querySelector('m3e-icon-button[slot="suffix"]');
-    const input = dateField.querySelector("input");
-    if (!iconButton) return;
-
-    const hitIcon = (event) =>
-      typeof event.composedPath === "function" &&
-      event.composedPath().some((node) => node === iconButton);
-
-    // 等本轮事件结束再转发，避开 M3E 的"点外面关闭"逻辑
-    const forward = () => setTimeout(() => iconButton.click(), 0);
-    const onClick = (event) => {
-      if (hitIcon(event)) return;
-      event.stopPropagation();
-      forward();
-    };
-
-    if (input) input.addEventListener("click", onClick);
-    // 点到标签、留白也算"点这个字段"
-    dateField.addEventListener("click", (event) => {
-      if (event.target === input) return;
-      onClick(event);
-    });
+    hs.bindPickerField(dateField);
 
     picker.addEventListener("change", () => {
       const picked = picker.date;
-      if (!picked) return;
       const pad = (n) => String(n).padStart(2, "0");
-      void loadDate(`${picked.getFullYear()}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}`);
+      void loadDate(picked ? `${picked.getFullYear()}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}` : "");
     });
   }
 
@@ -729,18 +711,19 @@
    * 如果拿 resize 直接触发重排，就会不停重建 masonry 列
    * （重建 = 卡片被重新插入 DOM = 入场动画重播，看着像"每次滑动都在播动画"）。
    */
-  let lastLayoutWidth = window.innerWidth;
+  let lastLayoutWidth = boardEl.clientWidth;
 
   function onViewportResize() {
-    if (window.innerWidth === lastLayoutWidth) return;
-    lastLayoutWidth = window.innerWidth;
+    if (boardEl.clientWidth === lastLayoutWidth) return;
+    lastLayoutWidth = boardEl.clientWidth;
     window.clearTimeout(layoutColumns.timer);
     layoutColumns.timer = window.setTimeout(() => {
       if (boardEl.querySelector(".masonry-columns")) layoutColumns();
     }, 150);
   }
 
-  window.addEventListener("resize", onViewportResize);
+  if ("ResizeObserver" in window) new ResizeObserver(onViewportResize).observe(boardEl);
+  else window.addEventListener("resize", onViewportResize);
 
 
   /**
@@ -1642,17 +1625,69 @@
       accountRole.textContent = hs.roleLabel(profile.role);
       const manageUsersButton = document.getElementById("manage-users-button");
       if (manageUsersButton) manageUsersButton.hidden = !hs.isPublisher(profile);
+      if (manageHolidaysLink) {
+        manageHolidaysLink.hidden = !hs.isPublisher(profile) || profile.banned;
+        manageHolidaysLink.addEventListener("click", () => location.assign(hs.pageUrl("holidays")));
+      }
       const securityLink = document.getElementById("security-link");
       if (securityLink) {
         securityLink.hidden = false;
         securityLink.addEventListener("click", () => location.assign(hs.pageUrl("security")));
       }
+      const themeDialog = document.getElementById("holiday-theme-dialog");
+      const accountBar = accountButton.closest(".topbar");
+      let accountOpen = false;
+      function sizeAccountPanel() {
+        if (accountPanel.hidden) return;
+        accountPanel.style.setProperty("--account-top", `${Math.max(0, accountBar.getBoundingClientRect().bottom)}px`);
+      }
+      function setAccountOpen(open) {
+        if (open === accountOpen) return;
+        accountOpen = open;
+        accountButton.setAttribute("aria-expanded", String(open));
+        accountPanel.inert = !open;
+        accountPanel.classList.toggle("is-closing", !open);
+        if (open) {
+          accountPanel.hidden = false;
+          sizeAccountPanel();
+          return;
+        }
+        const animation = accountPanel.getAnimations().find((item) => item.animationName === "hs-account-retract");
+        function hideClosedPanel() {
+          if (!accountOpen) accountPanel.hidden = true;
+        }
+        if (animation) animation.finished.then(hideClosedPanel, hideClosedPanel);
+        else hideClosedPanel();
+      }
+      function returnToAccountButton() {
+        accountButton.focus({ preventScroll: true });
+        setAccountOpen(false);
+      }
+      if ("ResizeObserver" in window) new ResizeObserver(sizeAccountPanel).observe(accountBar);
+      else window.addEventListener("resize", sizeAccountPanel);
+      // Clicking a menu item in the sticky header must not scroll it to its layout position.
+      accountPanel.addEventListener("pointerdown", (event) => {
+        const item = event.target.closest("m3e-button");
+        if (event.button === 0 && item) {
+          event.preventDefault();
+          item.focus({ preventScroll: true });
+        }
+      });
+      document.getElementById("holiday-theme-button")?.addEventListener("click", () => {
+        returnToAccountButton();
+        themeDialog?.show();
+      });
+      manageUsersButton?.addEventListener("click", returnToAccountButton);
+      document.getElementById("holiday-theme-close")?.addEventListener("click", () => themeDialog?.hide());
 
       accountButton.addEventListener("click", () => {
-        accountPanel.hidden = !accountPanel.hidden;
+        setAccountOpen(!accountOpen);
       });
       document.addEventListener("click", (event) => {
-        if (!accountPanel.hidden && !event.target.closest(".account")) accountPanel.hidden = true;
+        if (accountOpen && !event.target.closest(".account")) setAccountOpen(false);
+      });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape" && accountOpen) returnToAccountButton();
       });
       logoutButton.addEventListener("click", () => void hs.signOut());
     }
@@ -2626,6 +2661,7 @@ const duePickerEl = document.getElementById("edit-due-picker");
         const nextCanManage = Boolean(hs.canEditToday(latest));
         const changed = !profile || latest.role !== profile.role || nextCanManage !== canManage;
         profile = latest;
+        if (manageHolidaysLink) manageHolidaysLink.hidden = !hs.isPublisher(latest) || latest.banned;
         if (!changed) return;
 
         canManage = nextCanManage;
@@ -2857,6 +2893,7 @@ const duePickerEl = document.getElementById("edit-due-picker");
   // 日期字段在这里就绑好（不放进 init 的 await 之后）：M3E 组件升级和会话检查
   // 都要花时间，绑晚了开屏这几秒点日期框会没反应。
   setupDateField();
+  window.hsHolidays?.mount();
 
   void init();
 })();

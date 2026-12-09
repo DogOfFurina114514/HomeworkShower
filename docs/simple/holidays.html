@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>节日管理 · 作业</title>
+    <link rel="stylesheet" href="../assets/holidays.css?v111" />
+    <link rel="stylesheet" href="../assets/holiday-skins.css?v111" />
+    <link rel="icon" href="../assets/icon.svg?v111" type="image/svg+xml" />
+    <script src="../assets/config.js?v111"></script>
+    <script src="../assets/holiday-dates.js?v111"></script>
+    <script src="../assets/holidays.js?v111"></script>
+    <script src="../assets/holiday-management.js?v111"></script>
+    <script src="core.js?v111"></script>
+  </head>
+  <body class="holiday-simple">
+    <div id="topbar-host"></div>
+    <main class="holiday-manage" id="holiday-manage">
+      <div class="holiday-status" id="holiday-status">
+        <span role="status">正在检查权限…</span>
+        <button type="button" class="holiday-button" id="holiday-retry" hidden>重试</button>
+      </div>
+    </main>
+    <script>
+      hsSimple.render("holidays");
+    </script>
+  </body>
+</html>

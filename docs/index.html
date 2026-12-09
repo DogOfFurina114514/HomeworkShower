@@ -43,9 +43,11 @@
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>作业</title>
-    <link rel="stylesheet" href="assets/app.css?v107" />
-    <link rel="stylesheet" href="assets/status-widget.css?v107" />
-    <link rel="icon" href="assets/icon.svg?v107" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/app.css?v111" />
+    <link rel="stylesheet" href="assets/holidays.css?v111" />
+    <link rel="stylesheet" href="assets/holiday-skins.css?v111" />
+    <link rel="stylesheet" href="assets/status-widget.css?v111" />
+    <link rel="icon" href="assets/icon.svg?v111" type="image/svg+xml" />
     <style>
       /* 状态条：错误红条 + 右侧「前往状态页」按钮（仅数据访问失败时由脚本显示） */
       .hs-status-row { display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; }
@@ -120,39 +122,42 @@
         }
       })();
     </script>
-    <script src="vendor/m3e.js?v107" defer></script>
-    <script src="vendor/supabase.js?v107" defer></script>
-    <script src="assets/config.js?v107" defer></script>
-    <script src="assets/client.js?v107" defer></script>
-    <script src="assets/board.js?v107" defer></script>
-    <script src="assets/status-widget.js?v107" defer></script>
+    <script src="vendor/m3e.js?v111" defer></script>
+    <script src="vendor/supabase.js?v111" defer></script>
+    <script src="assets/config.js?v111" defer></script>
+    <script src="assets/client.js?v111" defer></script>
+    <script src="assets/holiday-dates.js?v111" defer></script>
+    <script src="assets/holidays.js?v111" defer></script>
+    <script src="assets/board.js?v111" defer></script>
+    <script src="assets/status-widget.js?v111" defer></script>
   </head>
 
   <body>
     <m3e-theme color="#22D1EC" scheme="auto" motion="expressive" strong-focus>
       <header class="topbar status-topbar">
         <m3e-heading class="topbar__title" variant="title" size="large" level="1" id="site-title">作业</m3e-heading>
-        <m3e-button
-          variant="tonal"
-          id="status-button"
-          data-status-control
-          onclick="window.open('https://statuspage.flashcat.cloud/homeworkshower', '_blank', 'noopener')"
-        >
-          <svg slot="icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-            <path
-              fill="currentColor"
-              d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 5-5 1.4 1.4-6.4 6.4Z"
-            />
-          </svg>
-          <span data-status-badge>网站状态</span>
-        </m3e-button>
+          <!-- 网站状态：自绘圆形勾图标，新标签页打开 -->
+          <m3e-button
+            variant="tonal"
+            id="status-button"
+            data-status-control
+            onclick="window.open('https://statuspage.flashcat.cloud/homeworkshower', '_blank', 'noopener')"
+          >
+            <svg slot="icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+              <path
+                fill="currentColor"
+                d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 5-5 1.4 1.4-6.4 6.4Z"
+              />
+            </svg>
+            <span data-status-badge>网站状态</span>
+          </m3e-button>
         <div class="topbar__controls" data-status-actions>
           <m3e-button variant="tonal" id="timemachine-button">
             <m3e-icon variant="outlined" slot="icon" name="schedule"></m3e-icon>
             时光机
           </m3e-button>
           <div class="account">
-            <m3e-button variant="tonal" id="account-button" aria-haspopup="true">
+            <m3e-button variant="tonal" id="account-button" aria-controls="account-panel" aria-expanded="false">
               <m3e-icon variant="outlined" slot="icon" name="account_circle"></m3e-icon>
               <span id="account-button-label">个人中心</span>
             </m3e-button>
@@ -162,13 +167,18 @@
                 <span>当前身份</span>
               </div>
               <span class="role-chip" id="account-role">用户</span>
+              <m3e-button variant="text" id="holiday-theme-button">主题设置</m3e-button>
               <m3e-button variant="text" id="security-link" hidden>安全中心</m3e-button>
               <m3e-button variant="text" id="manage-users-button" hidden>管理用户</m3e-button>
+              <m3e-button variant="text" id="manage-holidays-link" hidden>节日管理</m3e-button>
               <m3e-button variant="text" id="logout-button">退出登录</m3e-button>
             </div>
           </div>
         </div>
       </header>
+
+      <div id="holiday-stage" class="festival-stage">
+      <section id="holiday-banner" class="holiday-banner" aria-label="节日祝福" hidden></section>
 
       <div class="banner" id="login-banner" hidden>
         <span class="banner__text">还没有登录：登录后可以用时光机查看以前的作业，也才能发布或修改（仅限未过期的作业）。</span>
@@ -206,6 +216,19 @@
       <main class="homework-board" id="board">
         <div class="homework-empty-state"><m3e-icon variant="outlined" name="hourglass_top"></m3e-icon><span>正在加载…</span></div>
       </main>
+      </div>
+      <m3e-dialog id="holiday-theme-dialog" dismissible>
+        <m3e-heading slot="header" variant="headline" size="small" level="2">主题设置</m3e-heading>
+        <m3e-form-field variant="outlined" hide-subscript="always">
+          <label slot="label" for="holiday-theme-select">节日主题</label>
+          <m3e-select id="holiday-theme-select" data-holiday-preference></m3e-select>
+        </m3e-form-field>
+        <p class="hint" data-holiday-forced hidden>当前为考试主题</p>
+        <div slot="actions" end>
+          <m3e-button variant="text" id="holiday-theme-close">关闭</m3e-button>
+        </div>
+      </m3e-dialog>
+
       <m3e-dialog id="users-dialog" dismissible>
         <m3e-heading slot="header" variant="headline" size="small" level="2">管理用户</m3e-heading>
         <div id="users-list" class="users-list"><p class="hint">正在加载…</p></div>
@@ -218,11 +241,11 @@
       <m3e-dialog id="edit-dialog" dismissible>
         <m3e-heading slot="header" variant="headline" size="small" level="2" id="edit-dialog-title">修改作业</m3e-heading>
         <div class="edit-form">
-          <m3e-form-field variant="outlined">
+          <m3e-form-field variant="outlined" hide-subscript="always">
             <label slot="label" for="edit-subject">科目</label>
             <input id="edit-subject" type="text" autocomplete="off" spellcheck="false" />
           </m3e-form-field>
-          <m3e-form-field variant="outlined">
+          <m3e-form-field variant="outlined" hide-subscript="always">
             <label slot="label" for="edit-due-input">期限</label>
             <input id="edit-due-input" readonly autocomplete="off" />
             <m3e-icon-button slot="suffix" aria-label="选择期限">
@@ -231,7 +254,7 @@
             </m3e-icon-button>
           </m3e-form-field>
           <m3e-datepicker id="edit-due-picker" variant="auto" label="选择期限" clear-label="清除" confirm-label="确定" dismiss-label="取消"></m3e-datepicker>
-          <m3e-form-field variant="outlined">
+          <m3e-form-field variant="outlined" hide-subscript="always">
             <label slot="label" for="edit-tags">标签（用逗号分隔）</label>
             <input id="edit-tags" type="text" autocomplete="off" spellcheck="false" />
           </m3e-form-field>
@@ -271,7 +294,7 @@
         </div>
       </m3e-dialog>
 
-      <!-- 公告编辑：等级与开关用可点击 chip（M3E 没有 switch / checkbox / select 组件） -->
+      <!-- 公告编辑：等级与开关保留原有的胶囊控件 -->
       <m3e-dialog id="announcement-dialog" dismissible>
         <m3e-heading slot="header" variant="headline" size="small" level="2" id="announcement-dialog-title">新建公告</m3e-heading>
         <div class="edit-form">
@@ -378,8 +401,7 @@
       </m3e-dialog>
       <div id="fab-host"></div>
 
-      <!-- 图片放大查看：点正文里的图片打开，下面可下载 / 保存到手机。
-           下载图标是自绘 SVG：M3E 那套图标里没有 download。 -->
+      <!-- 图片放大查看：点正文里的图片打开，下面可下载 / 保存到手机。 -->
       <div class="lightbox" id="image-lightbox" hidden>
         <img id="lightbox-image" alt="放大的图片" />
         <div class="lightbox__actions">

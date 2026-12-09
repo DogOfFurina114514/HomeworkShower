@@ -1,0 +1,18 @@
+<template data-holiday-page="minor-heat">
+  <style>
+    [data-holiday-theme="minor-heat"] {
+      --festival-wide-tracks: minmax(0, 178px) minmax(0, 1fr);
+      --festival-wide-areas: "aside lead" "aside login" "aside news" "summary summary" "work work" "foot foot";
+      --festival-security-width: 465px;
+    }
+    .f-breeze-note { padding: 17px 18px; color: #214653; background: #e0efd9; border-inline-start: 4px solid #679e91; }
+    .f-fan-rest { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 7px; padding: 10px 12px; color: #1f4660; background: #cde6ed; }
+    .f-fan-rest [data-holiday-icon] { --festival-icon-size: 31px; }
+    [data-festival-fan] .f-fan-rest svg { transform: scaleX(-1); }
+    [data-holiday-theme="minor-heat"] .topbar { border-bottom: 3px double #679e91; }
+  </style>
+  <header class="f-breeze-note" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <aside class="f-fan-rest" data-holiday-area="aside">
+    <span data-holiday-icon></span><button type="button" class="festival-action" data-holiday-toggle="fan" aria-pressed="false">扇风</button>
+  </aside>
+</template>

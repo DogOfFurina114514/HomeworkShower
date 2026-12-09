@@ -1,0 +1,14 @@
+<template data-holiday-page="frost-descent">
+  <style>
+    [data-holiday-theme="frost-descent"] { --festival-security-width: 665px; --festival-inset: 10px; }
+    .f-frost-rim { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 8px 14px; align-items: center; margin-top: 10px; padding: 15px 18px; color: #443a52; background: #ebe8ef; outline: 1px solid #bbb2c5; outline-offset: -4px; }
+    .f-frost-rim [data-holiday-icon] { --festival-icon-size: 50px; color: #696784; }
+    [data-festival-wiped] .f-frost-rim [data-holiday-icon] { opacity: .15; }
+    .f-frost-rim button { justify-self: start; }
+    [data-holiday-theme="frost-descent"] .security .auth__card { outline: 1px solid var(--holiday-rule); outline-offset: -4px; }
+  </style>
+  <article class="f-frost-rim" data-holiday-area="lead">
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div><span data-holiday-icon></span>
+    <button type="button" class="festival-action" aria-pressed="false" data-holiday-toggle="wiped">擦霜窗</button>
+  </article>
+</template>

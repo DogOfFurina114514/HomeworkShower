@@ -1,0 +1,17 @@
+<template data-holiday-page="autumn-equinox">
+  <style>
+    [data-holiday-theme="autumn-equinox"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 255px);
+      --festival-wide-areas: "lead login" "lead aside" "news news" "summary summary" "work work" "foot foot";
+      --festival-security-width: 780px;
+      --festival-security-columns: repeat(2, minmax(0, 1fr));
+    }
+    .f-harvest-ledger { padding: 16px 18px; color: #4a3124; background: #efd8a9; border-inline-start: 4px solid #9a663d; }
+    .f-balance { padding: 11px 15px; color: #273f3b; background: #e0e9cf; }
+    .f-balance figure { block-size: 10px; margin-block-end: 6px; background: #5e7461; }
+    .f-balance figure::before { content: ""; display: block; width: calc(var(--festival-balance, 50) * 1%); height: 100%; background: #b77839; }
+    [data-holiday-theme="autumn-equinox"] .security .auth__card:nth-of-type(2) { border-inline-start: 0; border-inline-end: 5px solid var(--holiday-rule); }
+  </style>
+  <article class="f-harvest-ledger" data-holiday-area="lead"><h2 data-holiday-title></h2><blockquote data-holiday-greeting></blockquote></article>
+  <aside class="f-balance" data-holiday-area="aside"><figure aria-hidden="true"></figure><label>昼夜平分 <input type="range" min="10" max="90" value="50" data-holiday-range="balance"></label></aside>
+</template>

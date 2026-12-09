@@ -1,0 +1,67 @@
+.topbar.status-topbar {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) max-content max-content;
+  grid-template-areas: "title status actions";
+  justify-items: end;
+}
+
+.status-topbar > .topbar__title {
+  grid-area: title;
+  justify-self: start;
+  min-width: 0;
+  margin: 0;
+}
+
+.status-topbar > [data-status-control] {
+  grid-area: status;
+}
+
+.status-topbar > [data-status-actions] {
+  grid-area: actions;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  margin: 0;
+}
+
+.topbar.status-topbar.status-topbar--stacked {
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas: "title status" "actions actions";
+}
+
+[data-status-badge] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  vertical-align: middle;
+}
+
+[data-status-badge] > flashduty-status-widget {
+  display: inline-flex;
+  pointer-events: none;
+}
+
+[data-status-badge] > flashduty-status-widget[hidden] {
+  display: none !important;
+}
+
+[data-status-control][data-badge-size] {
+  /* Right inset = the outer pill radius minus the inner badge radius. */
+  --status-badge-inset: 4px;
+  --m3e-button-small-container-height: 40px;
+  --m3e-button-small-shape-round: 20px;
+  --m3e-button-small-shape-pressed-morph: 20px;
+  --m3e-button-small-trailing-space: var(--status-badge-inset);
+}
+
+[data-status-control][data-badge-size="small"] {
+  --status-badge-inset: 7px;
+}
+
+.status-topbar > .pill[data-badge-size] {
+  height: 40px;
+  padding-block: 0;
+  padding-inline-end: var(--status-badge-inset);
+  border-radius: 20px;
+}

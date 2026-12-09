@@ -53,6 +53,30 @@ m3e-theme {
   min-height: 100dvh;
 }
 
+m3e-dialog {
+  --m3e-dialog-min-width: min(460px, calc(100vw - 32px));
+  --m3e-dialog-max-width: min(620px, calc(100vw - 32px));
+  --m3e-dialog-max-height: min(720px, calc(100dvh - 40px));
+}
+
+m3e-dialog[alert] {
+  --m3e-dialog-min-width: min(400px, calc(100vw - 32px));
+  --m3e-dialog-max-width: min(480px, calc(100vw - 32px));
+}
+
+:is(#announcement-dialog, #announcement-view-dialog, #users-dialog) {
+  --m3e-dialog-min-width: min(580px, calc(100vw - 32px));
+  --m3e-dialog-max-width: min(680px, calc(100vw - 32px));
+}
+
+#edit-dialog {
+  --hs-editor-inline-gap: max(16px, env(safe-area-inset-left), env(safe-area-inset-right));
+  --hs-editor-block-gap: max(16px, env(safe-area-inset-top), env(safe-area-inset-bottom));
+  --m3e-dialog-max-width: min(680px, calc(100vw - 2 * var(--hs-editor-inline-gap)));
+  --m3e-dialog-min-width: var(--m3e-dialog-max-width);
+  --m3e-dialog-max-height: calc(100dvh - 2 * var(--hs-editor-block-gap));
+}
+
 /* 组件升级前先藏起来，避免弹窗内容裸奔 */
 m3e-dialog:not(:defined),
 m3e-fab:not(:defined),
@@ -92,13 +116,15 @@ html.hs-booting body {
   position: sticky;
   top: 0;
   z-index: 20;
+  --topbar-side: 20px;
+  --topbar-border: 1px;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 12px;
-  padding: 12px 20px;
+  padding: 12px var(--topbar-side);
   background: var(--md-sys-color-background, #f5fafc);
-  border-bottom: 1px solid var(--md-sys-color-outline-variant, #bfc8cb);
+  border-bottom: var(--topbar-border) solid var(--md-sys-color-outline-variant, #bfc8cb);
 }
 
 .topbar__title {
@@ -112,30 +138,46 @@ html.hs-booting body {
   flex-wrap: wrap;
 }
 
-.account {
-  position: relative;
-}
-
 .account__panel {
   position: absolute;
-  inset-inline-end: 0;
-  top: calc(100% + 8px);
+  inset-inline-end: var(--topbar-side);
+  inset-block-start: calc(100% + var(--topbar-border));
   z-index: 25;
-  /* 绝对定位 + inset-inline-end:0 的元素，宽度是 shrink-to-fit，可用宽度取自包含块
-     （那个 116px 宽的「个人中心」按钮），所以必须靠 min-width 撑回设计宽度。
-     但写死 320px 在窄屏上会把左半边顶出屏幕（邮箱整行看不见），
-     所以用 min() 按视口钳制：放得下就 320px，放不下才收缩。
-     ⚠ 别改成 min-width: 0 —— 面板会塌到内容宽（实测只剩 122px，邮箱被迫折行）。 */
-  min-width: min(320px, calc(100vw - 28px));
-  /* 兜底：面板锚在按钮右边缘，屏幕不够宽时它会往左溢出到屏幕外 */
-  max-width: calc(100vw - 28px);
+  inline-size: min(320px, calc(100% - 2 * var(--topbar-side)));
+  max-block-size: calc(100dvh - var(--account-top, 0px) - max(8px, env(safe-area-inset-bottom)));
+  overflow-y: auto;
+  overscroll-behavior: contain;
   display: grid;
   gap: 8px;
   padding: 22px 22px 18px;
   border: 1px solid var(--md-sys-color-outline-variant, #bfc8cb);
-  border-radius: 16px;
+  border-radius: 0 0 16px 16px;
   background: var(--md-sys-color-surface-container-high, #e3e9eb);
   box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
+  clip-path: inset(0 -24px -32px);
+}
+
+.account__panel:not([hidden]) {
+  animation: hs-account-drop 240ms cubic-bezier(.2, 0, 0, 1);
+}
+
+.account__panel.is-closing {
+  animation: hs-account-retract 180ms cubic-bezier(.4, 0, 1, 1) both;
+}
+
+@keyframes hs-account-drop {
+  from { clip-path: inset(100% -24px -32px); transform: translateY(-100%); }
+  to { clip-path: inset(0 -24px -32px); transform: translateY(0); }
+}
+
+@keyframes hs-account-retract {
+  to { clip-path: inset(100% -24px -32px); transform: translateY(-100%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account__panel:not([hidden]) {
+    animation: none;
+  }
 }
 
 .account__meta {
@@ -904,6 +946,12 @@ html.hs-booting body {
   color: var(--md-sys-color-error, #ba1a1a);
 }
 
+.status.status--board-summary {
+  padding: 0;
+  border: 0;
+  background: transparent;
+}
+
 .banner {
   display: flex;
   flex-wrap: wrap;
@@ -1134,7 +1182,7 @@ html body button {
 }
 
 .auth__back m3e-button {
-  --m3e-button-container-height: 36px;
+  --m3e-button-small-container-height: 36px;
 }
 
 .auth__card h1 {
@@ -1240,6 +1288,10 @@ html body button {
   padding-block-start: 22px;
 }
 
+#edit-dialog .edit-form {
+  padding-block: 16px 10px;
+}
+
 .rich-editor {
   border: 1px solid var(--md-sys-color-outline, #6f797b);
   border-radius: 12px;
@@ -1264,6 +1316,11 @@ html body button {
   line-height: 1.55;
   color: var(--md-sys-color-on-surface, #171d1e);
   overflow-wrap: anywhere;
+}
+
+#edit-content {
+  height: clamp(144px, 22dvh, 240px);
+  max-height: none;
 }
 
 .rich-surface :where(p, h1, h2, h3, h4, h5, h6) {
@@ -1442,10 +1499,9 @@ m3e-form-field textarea {
   width: 100%;
 }
 
-/* 弹窗内容里第一个表单字段：留出浮动标签的空间（否则标签上沿被内容区裁掉）。
-   用 margin 而不是 padding —— 标签是跟着字段一起移动的。 */
+/* 给浮动标签留出空间；作业编辑器已用 .edit-form 的内边距留空。 */
 m3e-dialog > m3e-form-field:first-of-type,
-m3e-dialog .edit-form > m3e-form-field:first-child {
+m3e-dialog:not(#edit-dialog) .edit-form > m3e-form-field:first-child {
   margin-block-start: 18px;
 }
 
@@ -1536,6 +1592,25 @@ m3e-dialog .edit-form > m3e-form-field:first-child {
   --m3e-icon-button-size: 32px;
 }
 
+m3e-datepicker {
+  --hs-calendar-cell-width: min(48px, calc((100vw - 40px) / 7));
+}
+
+:is(m3e-datepicker, m3e-timepicker) {
+  max-block-size: calc(100vh - 16px);
+  max-block-size: calc(100dvh - 16px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+
+@media (max-height: 630px) {
+  m3e-datepicker {
+    --hs-calendar-row-height: 42px;
+    --m3e-datepicker-container-padding-block: 8px;
+  }
+}
+
 /* 手机端顶栏。
  *
  * 两种形态：
@@ -1549,7 +1624,8 @@ m3e-dialog .edit-form > m3e-form-field:first-child {
  *  打开时也已脱离文档流，不会来抢格子。） */
 @media (max-width: 700px) {
   .topbar {
-    padding: 8px 14px;
+    --topbar-side: 14px;
+    padding: max(8px, env(safe-area-inset-top)) var(--topbar-side) 8px;
     gap: 8px;
   }
 
@@ -1600,9 +1676,6 @@ m3e-dialog .edit-form > m3e-form-field:first-child {
     width: auto;
   }
 
-  /* 个人中心面板：宽度已由基础规则的 min(320px, 100vw - 28px) 按视口钳制，
-     这里**不能再写 min-width: 0** —— 那样面板会塌到内容宽（实测 122px，
-     邮箱整行被迫折行）。手机上只收紧内边距。 */
   .account__panel {
     padding: 18px 16px 14px;
   }
@@ -1659,6 +1732,21 @@ body.footer-drawer > m3e-theme::-webkit-scrollbar {
   width: 0;
   height: 0;
   display: none;
+}
+
+html:has(m3e-dialog[open], dialog[open], .lightbox:not([hidden]), :is(m3e-datepicker, m3e-timepicker):is(:popover-open)),
+body.footer-drawer:has(m3e-dialog[open], dialog[open], .lightbox:not([hidden]), :is(m3e-datepicker, m3e-timepicker):is(:popover-open)) > :is(m3e-theme, .license-footer) {
+  overflow-y: hidden;
+  overflow-anchor: none;
+}
+
+m3e-option-panel {
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+
+#holiday-theme-dialog > m3e-option-panel {
+  --m3e-option-panel-container-max-height: min(282px, calc(50dvh - 40px));
 }
 
 /* 自绘滚动条：只在内容超出时出现（JS 控制 is-visible） */

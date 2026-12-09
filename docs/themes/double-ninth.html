@@ -1,0 +1,23 @@
+<template data-holiday-page="double-ninth">
+  <style>
+    [data-holiday-theme="double-ninth"] {
+      --festival-wide-tracks: minmax(0, 194px) minmax(0, 1fr);
+      --festival-wide-areas: "lead lead" "login login" "aside summary" "aside work" "news news" "foot foot";
+      --festival-security-width: 640px;
+    }
+    .f-summit-path { padding: 16px 20px; background: var(--holiday-sheet); color: var(--holiday-accent); border-block-end: 4px solid; }
+    .f-summit-path ol { display: flex; flex-wrap: wrap; gap: 0 24px; margin-block: 10px 0; padding-inline-start: 24px; }
+    .f-summit-path li::marker { font-weight: 700; }
+    .f-summit-lookout { padding: 14px 20px; color: #fff3d7; background: #4e472d; }
+    .f-summit-lookout blockquote { margin-block-start: 6px; font-family: KaiTi, serif; }
+    [data-holiday-theme="double-ninth"] .security .auth__card:nth-of-type(2) { border-inline-start-width: 12px; }
+  </style>
+  <section class="f-summit-path" data-holiday-area="lead">
+    <h2 data-holiday-title></h2><p data-holiday-greeting></p>
+    <ol aria-label="登高路径"><li>山脚</li><li>半山</li><li>望远台</li></ol>
+  </section>
+  <details class="f-summit-lookout" data-holiday-area="aside">
+    <summary>望远台</summary>
+    <blockquote>独在异乡为异客，每逢佳节倍思亲。</blockquote>
+  </details>
+</template>

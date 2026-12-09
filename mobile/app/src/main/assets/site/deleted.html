@@ -4,8 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>账号已注销 · 作业</title>
-    <link rel="icon" href="assets/icon.svg?v106" type="image/svg+xml" />
-    <script src="assets/config.js?v106"></script>
+    <link rel="icon" href="assets/icon.svg?v111" type="image/svg+xml" />
+    <script src="assets/config.js?v111"></script>
+    <link rel="stylesheet" href="assets/holiday-skins.css?v111" />
+    <script src="assets/holiday-dates.js?v111" defer></script>
+    <script src="assets/holidays.js?v111" defer></script>
     <!--
       注销相关页面：不加载 M3E、不加载 supabase，样式内联手写，
       任何浏览器都能打开；用 ?state=requested 区分"申请已提交"与"已注销"。
@@ -63,7 +66,7 @@
     </style>
   </head>
 
-  <body>
+  <body class="holiday-static">
     <main class="card">
       <span class="icon" id="icon"></span>
       <h1 id="title">注销申请已提交</h1>

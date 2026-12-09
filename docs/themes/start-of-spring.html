@@ -1,0 +1,18 @@
+<template data-holiday-page="start-of-spring">
+  <style>
+    [data-holiday-theme="start-of-spring"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 175px);
+      --festival-wide-areas: "lead aside" "login login" "news news" "summary summary" "work work" "foot foot";
+      --festival-auth-width: 620px;
+    }
+    .f-sprout-label { padding: 14px 20px; color: #304a25; background: #e1edc8; border-block-end: 5px solid #728352; }
+    .f-sprout-bed { display: flex; align-items: center; gap: 10px; padding: 10px 16px; color: #365a37; background: #e8dcaa; flex-wrap: wrap; }
+    .f-sprout-bed [data-holiday-icon] { --festival-icon-size: 38px; opacity: .45; }
+    [data-festival-sprout] .f-sprout-bed [data-holiday-icon] { opacity: 1; color: #176249; }
+    [data-holiday-theme="start-of-spring"] .security > section { border-block-end: 3px solid var(--holiday-rule); }
+  </style>
+  <header class="f-sprout-label" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <aside class="f-sprout-bed" data-holiday-area="aside">
+    <span data-holiday-icon></span><button type="button" class="festival-action" data-holiday-toggle="sprout" aria-pressed="false">催芽</button>
+  </aside>
+</template>

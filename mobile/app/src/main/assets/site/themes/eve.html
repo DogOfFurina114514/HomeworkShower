@@ -1,0 +1,21 @@
+<template data-holiday-page="eve">
+  <style>
+    [data-holiday-theme="eve"] {
+      --festival-wide-tracks: minmax(0, .46fr) minmax(0, 1fr);
+      --festival-wide-areas: "lead news" "lead login" "lead summary" "lead work" "foot work" "aside aside";
+      --festival-security-width: 510px;
+    }
+    .f-vigil { display: flex; flex-direction: column; justify-content: center; gap: 9px; padding: 20px; background: #3e1728; color: #fff1d7; border-block: 4px solid #bf754b; }
+    .f-vigil small { color: #f4c686; }
+    .f-vigil q { font-family: KaiTi, serif; font-size: 17px; }
+    .f-vigil-note { margin: 10px 16px; padding: 7px 10px; color: var(--holiday-accent); border-inline-start: 3px double; background: var(--holiday-sheet); }
+    [data-holiday-theme="eve"] .topbar { border-bottom: 4px double #b77b51; }
+    [data-holiday-theme="eve"] .auth__card { border-block-start-width: 6px; }
+  </style>
+  <article class="f-vigil" data-holiday-area="lead">
+    <small>围炉 · 守岁</small>
+    <h2 data-holiday-title></h2>
+    <q data-holiday-greeting></q>
+  </article>
+  <footer class="f-vigil-note" data-holiday-area="foot">今宵是旧岁的最后一页。</footer>
+</template>

@@ -1,0 +1,18 @@
+<template data-holiday-page="qingming">
+  <style>
+    [data-holiday-theme="qingming"] { --festival-inset: min(2%, 18px); --festival-auth-width: 650px; --festival-security-width: 500px; }
+    .f-ink-scroll { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px 22px; align-items: center; margin-block-start: 13px; padding: 15px 16px; background: var(--holiday-sheet); border-inline-start: 1px solid var(--holiday-accent); color: var(--holiday-accent); }
+    .f-ink-scroll h2 { font-family: KaiTi, "Noto Serif CJK SC", serif; }
+    .f-ink-scroll blockquote { grid-column: 1; }
+    .f-ink-scroll [data-holiday-icon] { --festival-icon-size: 60px; grid-column: 2; grid-row: 1 / 3; }
+    .f-ink-scroll details { grid-column: 1 / -1; }
+    [data-holiday-theme="qingming"] .topbar { box-shadow: none; border-block-end-width: 1px; }
+    [data-holiday-theme="qingming"] .security .auth__card { border-inline-start-width: 1px; border-block-end: 1px dashed var(--holiday-accent); }
+  </style>
+  <section class="f-ink-scroll" data-holiday-area="lead">
+    <h2 data-holiday-title></h2>
+    <blockquote data-holiday-greeting></blockquote>
+    <span data-holiday-icon></span>
+    <details><summary>诗笺</summary><p>清明时节雨纷纷，路上行人欲断魂。</p></details>
+  </section>
+</template>

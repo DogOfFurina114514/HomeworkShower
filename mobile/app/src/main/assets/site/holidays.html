@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <title>节日管理 · 作业</title>
+    <script>
+      (function () {
+        if (location.search.indexOf("full=1") >= 0) return;
+        if (typeof window.Proxy !== "undefined" && window.customElements &&
+            typeof HTMLElement.prototype.attachInternals === "function" &&
+            typeof CSSStyleSheet !== "undefined" &&
+            typeof CSSStyleSheet.prototype.replaceSync === "function" &&
+            "adoptedStyleSheets" in Document.prototype) return;
+        location.replace("unsupport?page=holidays");
+      })();
+    </script>
+    <link rel="stylesheet" href="assets/app.css?v111" />
+    <link rel="stylesheet" href="assets/holidays.css?v111" />
+    <link rel="stylesheet" href="assets/holiday-skins.css?v111" />
+    <link rel="icon" href="assets/icon.svg?v111" type="image/svg+xml" />
+    <script src="vendor/m3e.js?v111" defer></script>
+    <script src="vendor/supabase.js?v111" defer></script>
+    <script src="assets/config.js?v111" defer></script>
+    <script src="assets/client.js?v111" defer></script>
+    <script src="assets/holiday-dates.js?v111" defer></script>
+    <script src="assets/holidays.js?v111" defer></script>
+    <script src="assets/holiday-management.js?v111" defer></script>
+  </head>
+  <body>
+    <m3e-theme color="#22D1EC" scheme="auto" motion="expressive" strong-focus>
+      <header class="topbar">
+        <m3e-heading class="topbar__title" variant="title" size="large" level="1">节日管理</m3e-heading>
+        <div class="topbar__controls">
+          <m3e-button variant="text" href="./">
+            <m3e-icon variant="outlined" slot="icon" name="arrow_back"></m3e-icon>
+            返回看板
+          </m3e-button>
+        </div>
+      </header>
+      <main class="holiday-manage" id="holiday-manage">
+        <div class="holiday-status" id="holiday-status">
+          <span role="status">正在检查权限…</span>
+          <m3e-button variant="tonal" id="holiday-retry" hidden>重试</m3e-button>
+        </div>
+      </main>
+      <m3e-dialog id="exam-delete-dialog" alert dismissible close-label="关闭">
+        <m3e-heading slot="header" variant="headline" size="small" level="2">删除考试节日</m3e-heading>
+        <p id="exam-delete-description" class="hint"></p>
+        <div slot="actions" end>
+          <m3e-button variant="text" id="exam-delete-cancel">取消</m3e-button>
+          <m3e-button variant="filled" id="exam-delete-confirm">删除</m3e-button>
+        </div>
+      </m3e-dialog>
+    </m3e-theme>
+  </body>
+</html>

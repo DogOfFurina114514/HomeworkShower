@@ -1,0 +1,20 @@
+<template data-holiday-page="national">
+  <style>
+    [data-holiday-theme="national"] {
+      --festival-wide-tracks: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);
+      --festival-wide-areas: "lead lead aside" "login login login" "news news news" "summary summary summary" "work work work" "foot foot foot";
+      --festival-security-width: 800px;
+      --festival-security-columns: repeat(2, minmax(0, 1fr));
+    }
+    .f-ribbon { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 15px; padding: 17px 18px; background: #882932; color: #fff2d0; border-inline-start: 8px solid #fdd379; }
+    .f-ribbon [data-holiday-icon] { color: #fdd379; --festival-icon-size: 42px; }
+    .f-national-date { display: grid; place-items: center; padding: 9px 12px; color: #72232d; background: #ffdeb0; font: 700 24px/1.2 Georgia, serif; }
+    [data-holiday-theme="national"] .topbar { border-block-end: 4px solid #b95d50; }
+    [data-holiday-theme="national"] .security .auth__card { border-block-start: 5px solid var(--holiday-accent); }
+  </style>
+  <header class="f-ribbon" data-holiday-area="lead">
+    <span data-holiday-icon></span>
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+  </header>
+  <time class="f-national-date" data-holiday-area="aside" datetime="10-01">10 · 01</time>
+</template>

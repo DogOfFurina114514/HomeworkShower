@@ -1,0 +1,18 @@
+<template data-holiday-page="summer-solstice">
+  <style>
+    [data-holiday-theme="summer-solstice"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 255px);
+      --festival-wide-areas: "lead aside" "login aside" "summary aside" "work work" "news news" "foot foot";
+      --festival-security-width: 700px;
+    }
+    .f-long-day { padding: 16px 18px 17px; color: #523222; background: #ffe2ad; border-block-start: 4px solid #c77a49; }
+    .f-sundial { padding: 12px 16px; color: #244b54; background: #cfe1dc; }
+    .f-sundial figure { display: flex; align-items: center; block-size: 24px; margin-block-end: 7px; border-block-end: 1px solid; }
+    .f-sundial figure::after { content: ""; inline-size: calc(var(--festival-daylight, 60) * 1%); block-size: 6px; background: #94623b; transform: skewX(-20deg); }
+    [data-holiday-theme="summer-solstice"] .security > section { border-block-end: 1px solid var(--holiday-accent); }
+  </style>
+  <header class="f-long-day" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <aside class="f-sundial" data-holiday-area="aside">
+    <figure aria-hidden="true"></figure><label>日晷影长 <input type="range" min="5" max="90" value="60" data-holiday-range="daylight"></label>
+  </aside>
+</template>

@@ -5,6 +5,7 @@
 #
 # 说明：
 #   * tag 不存在时会自动基于默认分支最新提交创建同名 tag；
+#   * 先上传到草稿并校验 APK，再公开 Release；
 #   * -Force 会先删掉同名 Release 再重建（覆盖资产）；
 #   * 代理：默认走 http://127.0.0.1:26561（Watt Toolkit），可用 -Proxy "" 关掉。
 
@@ -32,7 +33,11 @@ $headers = @{
   "X-GitHub-Api-Version" = "2022-11-28"
 }
 $proxyArgs = @{}
-if ($Proxy) { $proxyArgs["Proxy"] = $Proxy }
+$curlProxyArgs = @()
+if ($Proxy) {
+  $proxyArgs["Proxy"] = $Proxy
+  $curlProxyArgs = @("--proxy", $Proxy, "--noproxy", "")
+}
 
 function Invoke-GitHub {
   param([string]$Method, [string]$Uri, $Body)
@@ -63,7 +68,7 @@ if ($existing) {
   $existing = $null
 }
 
-# 2) 创建 Release（tag 不存在时 GitHub 会基于默认分支创建）
+# 2) 创建草稿（tag 不存在时 GitHub 会基于默认分支创建）
 $releaseName = if ($Name) { $Name } else { "HomeworkShower $Tag" }
 if (-not $Notes) { $Notes = "HomeworkShower $Tag" }
 $release = Invoke-GitHub -Method Post -Uri "$api/releases" -Body @{
@@ -71,10 +76,10 @@ $release = Invoke-GitHub -Method Post -Uri "$api/releases" -Body @{
   target_commitish = "main"
   name             = $releaseName
   body             = $Notes
-  draft            = $false
+  draft            = $true
   prerelease       = $false
 }
-Write-Output "Release 已创建：$($release.html_url)"
+Write-Output "Release 草稿已创建。"
 
 # 3) 上传资产（用 curl 以二进制方式发送，并立刻核对服务端记录的大小）
 #
@@ -89,7 +94,7 @@ $resultFile = Join-Path $env:TEMP "hs-release-upload.json"
 Remove-Item $resultFile -Force -ErrorAction SilentlyContinue
 
 Write-Output "上传中：$apkName（$localSize 字节，curl 二进制模式）"
-& curl.exe -sS --ssl-no-revoke -X POST --max-time 900 `
+& curl.exe @curlProxyArgs -sS --ssl-no-revoke -X POST --max-time 900 `
   -H "Authorization: Bearer $token" `
   -H "Content-Type: application/vnd.android.package-archive" `
   -H "User-Agent: HomeworkShower-Release" `
@@ -105,8 +110,14 @@ Write-Output "资产已上传：$($asset.name)  $($asset.size) 字节"
 if ($asset.size -ne $localSize) {
   throw "上传后大小不一致：本地 $localSize / 线上 $($asset.size) —— 资产可能在传输中被改写，请重试"
 }
+if ($asset.digest) {
+  $localDigest = "sha256:" + (Get-FileHash -Algorithm SHA256 -LiteralPath $Apk).Hash.ToLowerInvariant()
+  if ($asset.digest -ne $localDigest) { throw "APK 的 SHA-256 校验失败" }
+  Write-Output "SHA-256 与 GitHub 记录一致。"
+}
 Write-Output "  ✅ 大小一致（本地与服务端都是 $localSize 字节）"
 
+$release = Invoke-GitHub -Method Patch -Uri "$api/releases/$($release.id)" -Body @{ draft = $false }
 Write-Output "下载地址：$($asset.browser_download_url)"
 Write-Output "页面：$($release.html_url)"
 Write-Output ""

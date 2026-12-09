@@ -1,0 +1,25 @@
+<template data-holiday-page="lantern">
+  <style>
+    [data-holiday-theme="lantern"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 280px);
+      --festival-wide-areas: "lead aside" "login login" "news news" "summary summary" "work work" "foot foot";
+      --festival-security-width: 680px;
+    }
+    .f-lantern-walk { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 18px; padding: 17px 20px; color: #ffe8ad; background: #58291f; }
+    .f-lantern-walk [data-holiday-icon] { --festival-icon-size: 55px; display: block; color: #dcab7c; }
+    [data-festival-lantern-lit] .f-lantern-walk [data-holiday-icon] { color: #fff5bc; filter: drop-shadow(0 0 5px #ffb841); }
+    .f-riddle { padding: 15px 20px; color: #41261a; background: #fbe0a8; border-block-start: 5px solid #ac512c; }
+    .f-riddle p { margin-block-start: 5px; }
+    .f-riddle details { padding-block-start: 6px; }
+    [data-holiday-theme="lantern"] .security .auth__card { border-block-start: 5px solid var(--holiday-accent); }
+  </style>
+  <section class="f-lantern-walk" data-holiday-area="lead">
+    <span data-holiday-icon></span>
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+    <button type="button" class="festival-action" data-holiday-toggle="lantern-lit" aria-pressed="false">点灯</button>
+  </section>
+  <aside class="f-riddle" data-holiday-area="aside">
+    <p>灯谜：雨落横山。打一字。</p>
+    <details><summary>揭谜底</summary><strong>雪</strong></details>
+  </aside>
+</template>

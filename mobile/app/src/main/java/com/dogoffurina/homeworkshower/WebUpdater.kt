@@ -1,6 +1,7 @@
 package com.dogoffurina.homeworkshower
 
 import android.content.Context
+import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.io.FileOutputStream
@@ -23,15 +24,13 @@ import java.security.MessageDigest
  */
 object WebUpdater {
 
-    /** 下载来源顺序：镜像优先（国内直连 GitHub 基本不通），最后回退主站 */
-    private val DEFAULT_SOURCES = listOf(
-        "https://gh.dpik.top/",
-        "https://gh.llkk.cc/",
-        "https://dogoffurina114514.github.io/HomeworkShower/"
-    )
-
     private const val TIMEOUT_MS = 15000
     private const val PROGRESS_STEP = 64 * 1024
+    private val FILE_HASH = Regex("[0-9a-f]{64}")
+
+    // Keep this filter in sync with mobile/sync-assets.ps1.
+    private fun isAndroidAsset(path: String) =
+        path != "simple" && !path.startsWith("simple/") && path != ".nojekyll" && path != "CNAME"
 
     /** 版本号和基线的记录，与 UpdateChecker 共用同一个 SharedPreferences */
     private const val PREFS = "homework_shower_update"
@@ -49,6 +48,7 @@ object WebUpdater {
     class Result(val updatedFiles: Int, val versionCode: Int, val applied: Boolean, val message: String)
 
     private fun dirs(context: Context) = File(context.filesDir, "site") to File(context.filesDir, "site.tmp")
+    private fun previousSite(context: Context) = File(context.filesDir, "site.prev")
 
     /** 当前生效的网页目录是否是内部存储那份（否则说明还是 APK 内置资源） */
     fun hasLocalSite(context: Context): Boolean {
@@ -67,6 +67,10 @@ object WebUpdater {
      */
     fun ensureBaseline(context: Context, builtinAppCode: Int) {
         val (site, temp) = dirs(context)
+        val previous = previousSite(context)
+        // Recover if the process stopped between the two directory renames.
+        if (!site.exists() && previous.isDirectory) previous.renameTo(site)
+        if (File(site, "index.html").isFile) previous.deleteRecursively()
         val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
         val baseline = prefs.getInt(KEY_BASELINE, -1)
         val recorded = UpdateChecker.localWebVersionCode(context)
@@ -96,7 +100,7 @@ object WebUpdater {
         // 整个删掉重铺成内置的 18，可版本号还记着 19 —— 检查更新一算
         // "本地 19，线上 19，已是最新"，于是**永远不再更新**，
         // 用户就一直跑着旧页面，表现就是"打开最新版 App，检查完更新直接进去了"。
-        if (File(site, "index.html").isFile && installed > 0 && builtinWeb > 0 && installed >= builtinWeb) {
+        if (File(site, "index.html").isFile && installed > 0 && builtinWeb > 0 && installed > builtinWeb) {
             prefs.edit().putInt(KEY_BASELINE, builtinAppCode).apply()
             return
         }
@@ -170,14 +174,14 @@ object WebUpdater {
         context: Context,
         targetManifest: JSONObject?,
         targetWebVersionCode: Int,
-        sources: List<String> = DEFAULT_SOURCES,
+        sources: List<String> = UpdateChecker.DEFAULT_WEB_SOURCES,
         onProgress: (Progress) -> Unit = {},
         isCancelled: () -> Boolean = { false }
     ): Result {
         if (!hasLocalSite(context)) {
             return Result(0, targetWebVersionCode, false, "网页基线还没准备好")
         }
-        if (targetManifest == null) {
+        if (targetManifest == null || targetManifest.optInt("versionCode") != targetWebVersionCode) {
             return Result(0, targetWebVersionCode, false, "拿不到网页清单")
         }
 
@@ -194,25 +198,32 @@ object WebUpdater {
         // 收集要下载的文件（本地哈希一致就跳过）
         val downloads = mutableListOf<Triple<String, String, Long>>() // 路径, 哈希, 大小
         var totalBytes = 0L
-        val keep = mutableSetOf<String>()
+        val keep = mutableMapOf<String, String>()
+        val seen = mutableSetOf<String>()
+        val androidFiles = JSONArray()
         for (index in 0 until files.length()) {
-            val item = files.optJSONObject(index) ?: continue
+            val item = files.optJSONObject(index) ?: JSONObject()
             val path = item.optString("path")
             val hash = item.optString("hash")
-            if (path.isEmpty() || hash.isEmpty()) continue
-            keep.add(path)
+            if (path == "manifest.json" || '\\' in path || ':' in path ||
+                path.split('/').any { it.isEmpty() || it == "." || it == ".." } ||
+                !FILE_HASH.matches(hash) || !seen.add(path)
+            ) {
+                temp.deleteRecursively()
+                return Result(0, targetWebVersionCode, false, "网页清单中的条目无效")
+            }
+            if (!isAndroidAsset(path)) continue
+            keep[path] = hash
+            androidFiles.put(item)
             val local = File(site, path)
             if (local.isFile && sha256(local) == hash) continue
             val bytes = item.optLong("bytes", 0L)
             downloads.add(Triple(path, hash, bytes))
             totalBytes += bytes
         }
-
-        if (downloads.isEmpty()) {
+        if ("index.html" !in keep) {
             temp.deleteRecursively()
-            // 文件都没变，只把版本号补上
-            UpdateChecker.saveWebVersionCode(context, targetWebVersionCode)
-            return Result(0, targetWebVersionCode, false, "已是最新")
+            return Result(0, targetWebVersionCode, false, "网页清单缺少首页")
         }
 
         var doneBytes = 0L
@@ -245,56 +256,44 @@ object WebUpdater {
             downloaded++
         }
 
-        // ② 全部下载并校验通过，才开始动正式目录
-        for ((path, hash, _) in downloads) {
-            val from = File(temp, path)
-            if (!from.isFile || sha256(from) != hash) {
-                temp.deleteRecursively()
-                return Result(0, targetWebVersionCode, false, "校验失败：$path")
-            }
-            val to = File(site, path)
-            to.parentFile?.mkdirs()
-            if (to.exists()) to.delete()
-            if (!from.renameTo(to)) {
-                from.copyTo(to, overwrite = true)
-                from.delete()
-            }
-        }
-
-        // 清单里不再存在的旧文件（改名/删除的页面）一并清掉
-        cleanStale(site, keep)
-
-        // 清单本身也写进正式目录，下次启动就知道本地有哪些文件、什么哈希
+        // Assemble the entire site before swapping it in, including unchanged files.
         try {
-            File(site, "manifest.json").writeText(targetManifest.toString())
-        } catch (error: Throwable) {
-            /* 写不进去不影响这次更新 */
+            for ((path, hash) in keep) {
+                val staged = File(temp, path)
+                if (!staged.isFile) File(site, path).copyTo(staged)
+                if (sha256(staged) != hash) {
+                    temp.deleteRecursively()
+                    return Result(0, targetWebVersionCode, false, "校验失败：$path")
+                }
+            }
+            val androidManifest = JSONObject(targetManifest.toString()).put("files", androidFiles)
+            File(temp, "manifest.json").writeText(androidManifest.toString())
+        } catch (error: Exception) {
+            temp.deleteRecursively()
+            return Result(0, targetWebVersionCode, false, "无法准备更新后的网页")
         }
 
-        temp.deleteRecursively()
+        val previous = previousSite(context)
+        previous.deleteRecursively()
+        if (!site.renameTo(previous)) {
+            temp.deleteRecursively()
+            return Result(0, targetWebVersionCode, false, "无法替换网页目录")
+        }
+        if (!temp.renameTo(site)) {
+            previous.renameTo(site)
+            temp.deleteRecursively()
+            return Result(0, targetWebVersionCode, false, "无法替换网页目录")
+        }
+        previous.deleteRecursively()
 
         // ③ 最后一步才写版本号
         UpdateChecker.saveWebVersionCode(context, targetWebVersionCode)
-        return Result(downloaded, targetWebVersionCode, true, "已更新 $downloaded 个文件")
-    }
-
-    /** 删掉清单里已经没有的文件（含空目录） */
-    private fun cleanStale(root: File, keep: Set<String>) {
-        val all = root.walkTopDown().filter { it.isFile }.toList()
-        for (file in all) {
-            val relative = file.relativeTo(root).invariantSeparatorsPath
-            if (relative == "manifest.json" || relative == "version.json") continue
-            if (!keep.contains(relative)) file.delete()
-        }
-        // 自下而上删空目录
-        root.walkBottomUp().filter { it.isDirectory && it != root }.forEach { dir ->
-            if (dir.listFiles()?.isEmpty() == true) dir.delete()
-        }
+        return Result(downloaded, targetWebVersionCode, true, if (downloaded == 0) "已是最新" else "已更新 $downloaded 个文件")
     }
 
     /**
      * 下载单个文件到 target，返回写入字节数；失败返回 -1。
-     * 镜像格式是"前缀 + 原始地址"，主站那条前缀为空串，直接拼路径。
+     * 每个来源都是站点根地址（镜像包含原始站点地址）。
      */
     private fun download(
         url: String,
@@ -308,6 +307,7 @@ object WebUpdater {
     ): Long {
         var connection: HttpURLConnection? = null
         return try {
+            if (!url.startsWith("https://")) return -1
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
@@ -349,70 +349,32 @@ object WebUpdater {
         }
     }
 
-    /** 下载并解析目标清单（优先 GitHub Pages 镜像，失败回退 Supabase 拼出来的清单） */
-    fun fetchManifest(manifestUrl: String): JSONObject? {
-        if (manifestUrl.isNotEmpty()) {
-            for (source in listOf("https://gh.dpik.top/", "https://gh.llkk.cc/", "")) {
-                val url = if (source.isEmpty()) manifestUrl else source + manifestUrl
-                val text = httpGetText(url)
-                if (text != null) {
-                    val json = try {
-                        JSONObject(text)
-                    } catch (error: Throwable) {
-                        null
-                    }
-                    if (json != null && json.optJSONArray("files") != null) return json
-                }
-            }
+    /** Only accept a manifest for the version selected at startup, not a stale mirror. */
+    fun fetchManifest(info: UpdateChecker.VersionInfo): JSONObject? {
+        val urls = (listOf(info.manifestUrl) + info.webSources.map { it + "manifest.json" }).distinct()
+        for (url in urls) {
+            val text = UpdateChecker.httpGet(url, TIMEOUT_MS) ?: continue
+            val json = try { JSONObject(text) } catch (error: Exception) { continue }
+            if (json.optInt("versionCode") == info.webVersionCode &&
+                (json.optJSONArray("files")?.length() ?: 0) > 0
+            ) return json
         }
-        return fromSupabase()
+        return fromSupabase(info)
     }
 
     /** 回退：把 Supabase 的 app_web_manifest 表拼成同样结构的清单 */
-    private fun fromSupabase(): JSONObject? {
-        val url = "https://kmzcebxhewlihgqzfaqw.supabase.co/rest/v1/" +
-            "app_web_manifest?select=path,hash,bytes&limit=1000" +
-            "&apikey=sb_publishable_woB0DFosxaxHE1101sjfHA_Bt0SJMxG"
-        val text = httpGetText(url, "Bearer sb_publishable_woB0DFosxaxHE1101sjfHA_Bt0SJMxG") ?: return null
-        return try {
-            val rows = org.json.JSONArray(text)
-            val files = org.json.JSONArray()
-            for (index in 0 until rows.length()) {
-                val row = rows.optJSONObject(index) ?: continue
-                val item = JSONObject()
-                item.put("path", row.optString("path"))
-                item.put("hash", row.optString("hash"))
-                item.put("bytes", row.optInt("bytes", 0))
-                files.put(item)
-            }
-            if (files.length() == 0) null else JSONObject().put("files", files)
-        } catch (error: Throwable) {
-            null
-        }
-    }
-
-    private fun httpGetText(url: String, authorization: String? = null): String? {
-        var connection: HttpURLConnection? = null
-        return try {
-            connection = (URL(url).openConnection() as HttpURLConnection).apply {
-                connectTimeout = TIMEOUT_MS
-                readTimeout = TIMEOUT_MS
-                requestMethod = "GET"
-                instanceFollowRedirects = true
-                if (authorization != null) setRequestProperty("Authorization", authorization)
-                setRequestProperty("Accept", "application/json")
-            }
-            if (connection.responseCode !in 200..299) return null
-            connection.inputStream.bufferedReader().use { it.readText() }
-        } catch (error: Throwable) {
-            null
-        } finally {
-            try {
-                connection?.disconnect()
-            } catch (ignored: Throwable) {
-                /* 忽略 */
-            }
-        }
+    private fun fromSupabase(info: UpdateChecker.VersionInfo): JSONObject? {
+        if (UpdateChecker.supabaseWebRelease()?.optInt("version_code") != info.webVersionCode) return null
+        val files = UpdateChecker.supabaseGet("app_web_manifest?select=path,hash,bytes&limit=1000", TIMEOUT_MS)
+            ?: return null
+        if (files.length() == 0 ||
+            UpdateChecker.supabaseWebRelease()?.optInt("version_code") != info.webVersionCode
+        ) return null
+        return JSONObject()
+            .put("version", info.webVersion)
+            .put("versionCode", info.webVersionCode)
+            .put("entry", info.entry)
+            .put("files", files)
     }
 
     private fun sha256(file: File): String? {

@@ -4,10 +4,10 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>页面不存在 · 作业</title>
-    <link rel="icon" href="assets/icon.svg?v106" type="image/svg+xml" />
+    <link rel="icon" href="assets/icon.svg?v111" type="image/svg+xml" />
     <!--
       404 是兜底页面：不加载 M3E、不加载 supabase、不做浏览器检测，
-      样式全部内联手写，保证任何浏览器（含很老的设备）都能正常打开。
+      基础样式内联，节日资源加载失败也不影响页面和返回主页。
     -->
     <style>
       * { box-sizing: border-box; }
@@ -52,7 +52,7 @@
     </style>
   </head>
 
-  <body>
+  <body class="holiday-static">
     <main class="card">
       <p class="code">404</p>
       <h1>找不到这个页面</h1>
@@ -71,7 +71,8 @@
            项目 Pages（*.github.io/repo）时第一段是仓库名，自定义域名时站点就在根。 */
         var parts = path.split("/").filter(function (item) { return !!item; });
         var isProjectPages = /\.github\.io$/i.test(location.hostname);
-        var base = isProjectPages ? "/" + (parts[0] || "") + "/" : "/";
+        var isAppSite = location.hostname === "appassets.androidplatform.net" && parts[0] === "site";
+        var base = isProjectPages || isAppSite ? "/" + (parts[0] || "") + "/" : "/";
         var fixed = path.replace(/\/+$/, "");
 
         if (/\/auth\.html$/i.test(fixed)) {
@@ -86,7 +87,18 @@
         var origin = location.origin || location.protocol + "//" + location.host;
         var home = origin + base;
         document.getElementById("home").setAttribute("href", home);
-        document.getElementById("where").innerHTML = "出错的地址：" + location.href;
+        document.getElementById("where").textContent = "出错的地址：" + location.href;
+
+        var skin = document.createElement("link");
+        skin.rel = "stylesheet";
+        skin.href = base + "assets/holiday-skins.css?v111";
+        document.head.appendChild(skin);
+        ["config.js", "holiday-dates.js", "holidays.js"].forEach(function (file) {
+          var script = document.createElement("script");
+          script.async = false;
+          script.src = base + "assets/" + file + "?v111";
+          document.head.appendChild(script);
+        });
       })();
     </script>
   </body>

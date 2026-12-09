@@ -1,0 +1,18 @@
+<template data-holiday-page="spring-equinox">
+  <style>
+    [data-holiday-theme="spring-equinox"] {
+      --festival-wide-tracks: repeat(2, minmax(0, 1fr));
+      --festival-wide-areas: "lead aside" "login login" "news news" "summary summary" "work work" "foot foot";
+      --festival-security-width: 780px;
+      --festival-security-columns: repeat(2, minmax(0, 1fr));
+    }
+    .f-vernal-day, .f-vernal-night { padding: 15px 18px; }
+    .f-vernal-day { color: #47332e; background: #ffedc6; }
+    .f-vernal-night { display: flex; align-items: center; gap: 12px; color: #f8dfed; background: #474252; }
+    .f-vernal-night [data-holiday-icon] { --festival-icon-size: 38px; }
+    [data-holiday-theme="spring-equinox"] .security > section:nth-of-type(1) { border-inline-start: 4px solid #a46830; }
+    [data-holiday-theme="spring-equinox"] .security > section:nth-of-type(2) { border-inline-start: 4px solid #6979a1; }
+  </style>
+  <header class="f-vernal-day" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <aside class="f-vernal-night" data-holiday-area="aside"><span data-holiday-icon></span><span>春日一半 · 春夜一半</span></aside>
+</template>

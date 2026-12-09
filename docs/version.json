@@ -1,9 +1,9 @@
 {
-  "webVersion": "41",
-  "webVersionCode": 41,
+  "webVersion": "42",
+  "webVersionCode": 42,
   "updatedAt": "2026-12-09",
   "entry": "index.html",
-  "webNote": "网页版本 41：网站状态按钮内新增即时状态徽章，按屏幕宽度自动调整大小，加载失败时不占空间。点击徽章区域仍由外层按钮打开状态页。窄屏状态按钮优先单独一排；时光机顶栏不再显示网站状态按钮。资源版本号 v107。",
+  "webNote": "网页版本 42：47 套节日、节气及考试页面，时光机随日期换主题。考试日期必填，省略时刻时按北京时间 00:00–23:59。恢复完整 M3E 和图标，修复弹窗与窄屏日期选择。两个程序员节显示稀疏字符和实时日志，国际程序员节仅用二进制。简版补齐新建作业、附件、富文本、批量发布预览、账号验证和开源底栏。资源版本号 v111。",
   "note": "webVersionCode 只增不减；它必须大于 App 内置的网页版本号才会触发热更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://gh.dpik.top/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
@@ -16,10 +16,10 @@
     ""
   ],
   "apkUrlTemplate": "https://github.com/DogOfFurina114514/HomeworkShower/releases/download/{version}/HomeworkShower_{version}.apk",
-  "apkVersion": "26.1.0",
-  "apkVersionCode": 260100,
-  "apkMandatory": true,
-  "apkNotes": "26.1.0（必须更新）：支持从无后缀地址加载页面（/login 自动对应 login.html、/site/ 对应 index.html），与网页端新的简洁地址保持一致。旧版本不会识别无后缀地址，因此这次设为强制更新 —— 请更新后再使用。",
+  "apkVersion": "26.1.1",
+  "apkVersionCode": 260101,
+  "apkMandatory": false,
+  "apkNotes": "26.1.1：修复开屏更新检查，优先请求 HTTPS 主站，失败后回退 Supabase。两个来源均失败时不打开看板，可重试或退出。内置网站完整版 42，包含 47 套节日和节气主题；简版只在网页端提供。",
   "manifestUrl": "https://homework.fucku.top/manifest.json",
   "fallback": {
     "supabaseUrl": "https://kmzcebxhewlihgqzfaqw.supabase.co",

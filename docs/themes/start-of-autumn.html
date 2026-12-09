@@ -1,0 +1,16 @@
+<template data-holiday-page="start-of-autumn">
+  <style>
+    [data-holiday-theme="start-of-autumn"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 210px);
+      --festival-wide-areas: "lead lead" "login login" "news news" "summary summary" "work work" "foot aside";
+      --festival-security-width: 500px;
+    }
+    .f-leaf-page { padding: 17px 19px; color: #593e26; background: #e9dba8; border-inline: 7px solid #946536; }
+    .f-leaf-page blockquote { font-family: KaiTi, serif; font-size: 16px; }
+    .f-autumn-bookmark { padding: 10px 15px; color: var(--holiday-accent); background: var(--holiday-sheet); border-block-start: 3px dotted; }
+    .f-autumn-bookmark p { padding-top: 6px; }
+    [data-holiday-theme="start-of-autumn"] .security > section { border-inline-start: 7px solid var(--holiday-rule); border-block-start: 0; }
+  </style>
+  <header class="f-leaf-page" data-holiday-area="lead"><h2 data-holiday-title></h2><blockquote data-holiday-greeting></blockquote></header>
+  <details class="f-autumn-bookmark" data-holiday-area="foot"><summary>翻秋签</summary><p>风从秋页的第一行吹过。</p></details>
+</template>

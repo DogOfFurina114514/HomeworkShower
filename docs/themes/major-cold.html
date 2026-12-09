@@ -1,0 +1,17 @@
+<template data-holiday-page="major-cold">
+  <style>
+    [data-holiday-theme="major-cold"] {
+      --festival-wide-tracks: minmax(0, 198px) minmax(0, 1fr);
+      --festival-wide-areas: "lead login" "lead news" "lead summary" "lead work" "aside aside" "foot foot";
+      --festival-security-width: 720px;
+    }
+    .f-ice-column { display: grid; gap: 9px; align-content: start; padding: 18px 16px; color: #e8f4f7; background: #293544; border-inline-start: 4px solid #accce2; }
+    .f-ice-column [data-holiday-icon] { --festival-icon-size: 49px; color: #bdd5e4; }
+    .f-ice-column details { padding-block-start: 5px; color: #ffd9a6; }
+    [data-holiday-theme="major-cold"] .security > section:nth-of-type(2) { margin-inline: min(4%, 20px) 0; width: auto; }
+  </style>
+  <article class="f-ice-column" data-holiday-area="lead">
+    <div data-holiday-icon></div><h2 data-holiday-title></h2><p data-holiday-greeting></p>
+    <details><summary>炉边记</summary><p>再过一段冬日，就到春天了。</p></details>
+  </article>
+</template>

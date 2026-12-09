@@ -1,0 +1,18 @@
+<template data-holiday-page="grain-buds">
+  <style>
+    [data-holiday-theme="grain-buds"] {
+      --festival-wide-tracks: minmax(0, 226px) minmax(0, 1fr);
+      --festival-wide-areas: "lead news" "lead login" "aside summary" "aside work" "foot foot";
+      --festival-security-width: 540px;
+    }
+    .f-grain-field { padding: 16px; background: #f0e4b1; color: #4b4426; border-block-start: 4px solid #97965d; }
+    .f-grain-gauge { padding: 14px 16px; color: var(--holiday-accent); background: var(--holiday-sheet); }
+    .f-grain-gauge i { display: block; block-size: 12px; margin-block-end: 6px; background: #e3d9a8; border-inline-end: 1px solid #9e9050; }
+    .f-grain-gauge i::before { content: ""; display: block; width: calc(var(--festival-grain, 58) * 1%); height: 100%; background: #798451; }
+    [data-holiday-theme="grain-buds"] .security > section { border-block-start: 0; border-inline-end: 5px solid var(--holiday-rule); }
+  </style>
+  <article class="f-grain-field" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></article>
+  <div class="f-grain-gauge" data-holiday-area="aside">
+    <i aria-hidden="true"></i><label>麦穗饱满度 <input type="range" min="20" max="90" value="58" data-holiday-range="grain"></label>
+  </div>
+</template>

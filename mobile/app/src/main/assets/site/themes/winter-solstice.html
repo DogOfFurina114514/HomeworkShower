@@ -1,0 +1,17 @@
+<template data-holiday-page="winter-solstice">
+  <style>
+    [data-holiday-theme="winter-solstice"] {
+      --festival-wide-tracks: minmax(0, 210px) minmax(0, 1fr);
+      --festival-wide-areas: "lead lead" "login login" "aside news" "aside summary" "work work" "foot foot";
+      --festival-security-width: 665px;
+    }
+    .f-daybreak { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; padding: 16px 18px; color: #fff3dc; background: #3e3949; border-block-end: 4px solid #bc956d; }
+    .f-daybreak [data-holiday-icon] { color: #f2cb90; }
+    .f-long-night { display: grid; grid-template-columns: repeat(5, minmax(0, 25px)); align-content: center; justify-content: center; gap: 3px; min-block-size: 38px; padding: 9px 14px; background: #f1dfbe; }
+    .f-long-night i { block-size: 12px; background: #827992; }
+    .f-long-night i:nth-child(-n + 2) { background: #c28358; }
+    [data-holiday-theme="winter-solstice"] .security .auth__card { border-block-start: 5px solid #a78666; }
+  </style>
+  <header class="f-daybreak" data-holiday-area="lead"><span data-holiday-icon></span><div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div></header>
+  <aside class="f-long-night" data-holiday-area="aside" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></aside>
+</template>

@@ -1,0 +1,20 @@
+<template data-holiday-page="fathers">
+  <style>
+    [data-holiday-theme="fathers"] {
+      --festival-areas: "lead" "login" "news" "summary" "work" "aside" "foot";
+      --festival-wide-tracks: minmax(0, 250px) minmax(0, 1fr);
+      --festival-wide-areas: "lead login" "lead news" "lead summary" "aside work" "foot work";
+      --festival-auth-width: 790px;
+    }
+    .f-workbench { padding: 15px 19px; color: #f2f3e6; background: #2c4449; border-inline-start: 6px solid #c98b5d; }
+    .f-workbench blockquote { margin-block-start: 5px; }
+    .f-measure { padding: 13px 16px; background: #f0d7a5; color: #35261c; }
+    .f-measure output { display: block; position: relative; width: 100%; height: 17px; margin-block-end: 7px; background: repeating-linear-gradient(90deg, #6e4a31 0 1px, transparent 1px 13px); border-block-end: 1px solid; }
+    .f-measure output::after { content: ""; position: absolute; inset-block: 0; inset-inline-start: calc(var(--festival-measure, 40) * 1%); width: 3px; background: #9c3739; }
+    [data-holiday-theme="fathers"] .security .auth__card { border-block-end: 4px solid var(--holiday-rule); }
+  </style>
+  <header class="f-workbench" data-holiday-area="lead"><h2 data-holiday-title></h2><blockquote data-holiday-greeting></blockquote></header>
+  <div class="f-measure" data-holiday-area="aside">
+    <output aria-hidden="true"></output><label>刻度 <input type="range" min="0" max="98" value="40" data-holiday-range="measure"></label>
+  </div>
+</template>

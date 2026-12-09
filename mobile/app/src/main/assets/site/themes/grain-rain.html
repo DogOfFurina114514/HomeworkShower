@@ -1,0 +1,19 @@
+<template data-holiday-page="grain-rain">
+  <style>
+    [data-holiday-theme="grain-rain"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 200px);
+      --festival-wide-areas: "lead lead" "login login" "news aside" "summary aside" "work aside" "foot foot";
+      --festival-publish-width: 830px;
+    }
+    .f-seed-beds { padding: 15px 20px; color: #f1f5e2; background: #36594b; border-block-start: 4px solid #c5d499; }
+    .f-seed-tray { padding: 13px 16px; color: #344834; background: #e3e8ca; }
+    .f-seed-tray figure { display: grid; grid-template-columns: repeat(3, 1fr); gap: 3px; height: 25px; margin-block-end: 7px; }
+    .f-seed-tray i { background: repeating-linear-gradient(160deg, #9da16e 0 3px, #d2cba2 3px 9px); }
+    [data-festival-watered] .f-seed-tray i { background: repeating-linear-gradient(160deg, #66825b 0 3px, #acc78a 3px 9px); }
+    [data-holiday-theme="grain-rain"] .security > section { border-inline-start: 8px double var(--holiday-rule); }
+  </style>
+  <header class="f-seed-beds" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <aside class="f-seed-tray" data-holiday-area="aside">
+    <figure aria-hidden="true"><i></i><i></i><i></i></figure><button type="button" class="festival-action" aria-pressed="false" data-holiday-toggle="watered">润苗床</button>
+  </aside>
+</template>

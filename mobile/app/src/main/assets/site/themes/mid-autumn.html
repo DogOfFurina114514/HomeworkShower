@@ -1,0 +1,21 @@
+<template data-holiday-page="mid-autumn">
+  <style>
+    [data-holiday-theme="mid-autumn"] {
+      --festival-wide-tracks: minmax(0, 234px) minmax(0, 1fr);
+      --festival-wide-areas: "lead login" "lead news" "lead summary" "lead work" "aside work" "foot foot";
+      --festival-security-width: 620px;
+    }
+    .f-moon-window { display: grid; gap: 7px; justify-items: center; align-content: start; padding: 16px 14px; text-align: center; color: #fff4d6; background: #283655; border-block-start: 4px double #efd28b; }
+    .f-moon-dial { display: grid; grid-template-columns: auto minmax(0, 110px); align-items: center; gap: 10px; }
+    .f-moon { width: 52px; height: 52px; border-radius: 50%; overflow: hidden; background: #ffd785; }
+    .f-moon::after { content: ""; display: block; width: 100%; height: 100%; border-radius: 50%; background: #283655; transform: translateX(calc(var(--festival-phase, 100) * 1%)); }
+    [data-holiday-theme="mid-autumn"] .security { border-block-start: 4px double var(--holiday-rule); }
+    [data-holiday-theme="mid-autumn"] .security .auth__card { border-inline-start-width: 1px; }
+  </style>
+  <article class="f-moon-window" data-holiday-area="lead">
+    <div class="f-moon" aria-hidden="true"></div>
+    <h2 data-holiday-title></h2>
+    <p data-holiday-greeting></p>
+    <label class="f-moon-dial">月相 <input type="range" min="15" max="100" value="100" data-holiday-range="phase"></label>
+  </article>
+</template>

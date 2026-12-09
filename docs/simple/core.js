@@ -1,5 +1,5 @@
 /*
- * 简版（低版本浏览器）唯一实现文件 —— 重建版
+ * 简版（低版本浏览器）的页面入口。
  *
  *   - 不依赖任何库：ES5 + fetch，兼容 iOS 12 / 老 Chrome；
  *   - 与完整版共用同一份登录态（同一 localStorage 键，格式与 supabase-js 一致）；
@@ -15,6 +15,14 @@
   var STATUS_PAGE_URL = "https://statuspage.flashcat.cloud/homeworkshower";
 
   function $(id) { return document.getElementById(id); }
+
+  function closest(node, selector, root) {
+    while (node && node !== root) {
+      if (node.matches && node.matches(selector)) return node;
+      node = node.parentNode;
+    }
+    return null;
+  }
 
   function escapeHtml(text) {
     return String(text === null || text === undefined ? "" : text).replace(/[&<>"']/g, function (c) {
@@ -43,6 +51,8 @@
     pencil: "M3 17.25V21h3.75L17.81 9.94l-3.75-3.75L3 17.25zM20.71 7.04a1 1 0 0 0 0-1.41l-2.34-2.34a1 1 0 0 0-1.41 0l-1.83 1.83 3.75 3.75 1.83-1.83z",
     upload: "M12 2 8 6h3v8h2V6h3l-4-4zM5 12H3v8a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-8h-2v7H5v-7z",
     export: "M12 2 8 6h3v8h2V6h3l-4-4zM5 12H3v8a1 1 0 0 0 1 1h16a1 1 0 0 0 1-1v-8h-2v7H5v-7z",
+    download: "M11 3h2v9l3-3 1.4 1.4-5.4 5.4-5.4-5.4L8 9l3 3zM4 17h2v3h12v-3h2v5H4z",
+    add: "M11 5h2v6h6v2h-6v6h-2v-6H5v-2h6z",
     clock: "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20zm1 11H7v-2h4V6h2v7z",
     account: "M12 12a5 5 0 1 0 0-10 5 5 0 0 0 0 10zm0 2c-4 0-8 2-8 4v2h16v-2c0-2-4-4-8-4z",
     calendar: "M7 2v2H5a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6a2 2 0 0 0-2-2h-2V2h-2v2H9V2H7zm12 8v9H5v-9h14z",
@@ -82,17 +92,21 @@
   /* ---------------------------------------------------------- 登录态 */
 
   var profile = null;
+  var refreshing = null;
 
   function session() {
     try {
       var raw = window.localStorage.getItem(STORAGE_KEY);
       if (!raw) return null;
       var parsed = JSON.parse(raw);
-      var token = parsed.access_token || (parsed.currentSession && parsed.currentSession.access_token);
-      var user = parsed.user || (parsed.currentSession && parsed.currentSession.user);
+      parsed = parsed.currentSession || parsed;
+      var token = parsed.access_token;
+      var user = parsed.user;
       if (!token || !user) return null;
       return {
         accessToken: token,
+        refreshToken: parsed.refresh_token,
+        expiresAt: Number(parsed.expires_at),
         userId: user.id,
         email: user.email,
         role: profile && profile.id === user.id ? profile.role : "user",
@@ -117,25 +131,15 @@
   }
 
   function refreshProfile() {
-    var current = session();
-    if (!current) {
-      profile = null;
-      return Promise.resolve(null);
-    }
-    return fetch(config.supabaseUrl + "/rest/v1/profiles?select=id,role,banned,deletion_requested_at,deleted_at&id=eq." + current.userId, {
-      headers: { apikey: config.supabaseKey, Authorization: "Bearer " + current.accessToken }
-    })
-      .then(function (response) {
-        if (!response.ok) return null; // 读失败：身份未知，别拿假身份覆盖
-        return response.json();
-      })
-      .then(function (rows) {
-        if (!rows) return profile; // 请求失败：保留上一次已知的角色
-        // rows 为空数组才算"确实没有这条 profile"，这时兜底成 user 是对的
-        profile = rows[0] || { id: current.userId, role: "user", banned: false, deletion_requested_at: null, deleted_at: null };
-        return profile;
-      })
-      .catch(function () { return profile; });
+    return accessSession().then(function (current) {
+      if (!current) { profile = null; return null; }
+      return api("profiles?select=id,role,banned,deletion_requested_at,deleted_at&id=eq." +
+        encodeURIComponent(current.userId), { token: current.accessToken }).then(function (rows) {
+          if (!rows || !session() || session().userId !== current.userId) return profile;
+          profile = rows[0] || { id: current.userId, role: "user", banned: false, deletion_requested_at: null, deleted_at: null };
+          return profile;
+        });
+    }).catch(function () { return profile; });
   }
 
   function isPublisher() { return !!(profile && profile.role === "publisher" && !profile.banned); }
@@ -147,7 +151,7 @@
   function readError(text, status) {
     try {
       var parsed = JSON.parse(text);
-      return parsed.message || parsed.error_description || parsed.error || "HTTP " + status;
+      return parsed.message || parsed.msg || parsed.error_description || parsed.error || "HTTP " + status;
     } catch (error) {
       return text || "HTTP " + status;
     }
@@ -155,55 +159,112 @@
 
   function api(path, options) {
     options = options || {};
-    var current = session();
-    var token = options.token || (current && current.accessToken) || config.supabaseKey;
-    return fetch(config.supabaseUrl + "/rest/v1/" + path, {
-      method: options.method || "GET",
-      headers: {
-        apikey: config.supabaseKey,
-        Authorization: "Bearer " + token,
-        "Content-Type": "application/json"
-      },
-      body: options.body ? JSON.stringify(options.body) : undefined
-    }).then(function (response) {
-      return response.text().then(function (text) {
-        if (!response.ok) throw new Error(readError(text, response.status));
-        return text ? JSON.parse(text) : null;
-      });
+    var ready = options.token ? Promise.resolve(null) : accessSession();
+    return ready.then(function (current) {
+      var token = options.token || (current && current.accessToken) || config.supabaseKey;
+      var headers = { apikey: config.supabaseKey, "Content-Type": "application/json" };
+      if (current || options.token || !/^sb_publishable_/.test(token)) headers.Authorization = "Bearer " + token;
+      if (options.prefer) headers.Prefer = options.prefer;
+      return fetch(config.supabaseUrl + "/rest/v1/" + path, {
+        method: options.method || "GET",
+        headers: headers,
+        body: options.body ? JSON.stringify(options.body) : undefined
+      }).then(parseResponse);
     });
+  }
+
+  var contents = window.hsSimpleContent && window.hsSimpleContent({
+    api: api, accessSession: accessSession, icon: icon, closest: closest, today: todayString, escape: escapeHtml, readError: readError
+  });
+
+  function parseResponse(response) {
+    return response.text().then(function (text) {
+      if (!response.ok) {
+        var error = new Error(readError(text, response.status));
+        error.status = response.status;
+        try { error.code = JSON.parse(text).code; } catch (ignored) {}
+        throw error;
+      }
+      return text ? JSON.parse(text) : null;
+    });
+  }
+
+  function authRequest(path, method, body, token, redirect) {
+    var headers = { apikey: config.supabaseKey, "Content-Type": "application/json" };
+    if (token) headers.Authorization = "Bearer " + token;
+    if (redirect) path += (path.indexOf("?") >= 0 ? "&" : "?") + "redirect_to=" + encodeURIComponent(redirect);
+    return fetch(config.supabaseUrl + "/auth/v1/" + path, {
+      method: method,
+      headers: headers,
+      body: body ? JSON.stringify(body) : undefined
+    }).then(parseResponse);
+  }
+
+  function forgetSession() {
+    profile = null;
+    try { window.localStorage.removeItem(STORAGE_KEY); } catch (error) {}
+  }
+
+  function accessSession() {
+    var current = session();
+    if (!current || !current.refreshToken || !current.expiresAt || current.expiresAt > Date.now() / 1000 + 30) {
+      return Promise.resolve(current);
+    }
+    if (refreshing) return refreshing;
+    refreshing = authRequest("token?grant_type=refresh_token", "POST", { refresh_token: current.refreshToken })
+      .then(function (data) {
+        var live = session();
+        if (live && live.refreshToken === current.refreshToken) saveSession(data);
+      }).catch(function (error) {
+        var live = session();
+        if ((error.status === 400 || error.status === 401) && live && live.refreshToken === current.refreshToken) forgetSession();
+      }).then(function () {
+        refreshing = null;
+        return session();
+      });
+    return refreshing;
   }
 
   function login(email, password) {
-    return fetch(config.supabaseUrl + "/auth/v1/token?grant_type=password", {
-      method: "POST",
-      headers: { apikey: config.supabaseKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, password: password })
-    }).then(function (response) {
-      return response.text().then(function (text) {
-        if (!response.ok) throw new Error(readError(text, response.status));
-        saveSession(JSON.parse(text));
-        return refreshProfile();
-      });
+    return authRequest("token?grant_type=password", "POST", { email: email, password: password }).then(function (data) {
+      saveSession(data);
+      return refreshProfile();
     });
   }
 
-  function signUp(email, password) {
-    return fetch(config.supabaseUrl + "/auth/v1/signup", {
-      method: "POST",
-      headers: { apikey: config.supabaseKey, "Content-Type": "application/json" },
-      body: JSON.stringify({ email: email, password: password })
-    }).then(function (response) {
-      return response.text().then(function (text) {
-        if (!response.ok) throw new Error(readError(text, response.status));
-        return JSON.parse(text);
-      });
-    });
+  function emailLink(name) {
+    return new URL(name, location.href).href;
+  }
+
+  function resendSignup(email) {
+    return authRequest("resend", "POST", { type: "signup", email: email }, null, emailLink("auth.html"));
+  }
+
+  function acceptEmailSession() {
+    var params = new URLSearchParams(location.hash.slice(1));
+    var access = params.get("access_token");
+    var refresh = params.get("refresh_token");
+    if (!access || !refresh) return Promise.resolve(false);
+    var expires = Number(params.get("expires_at"));
+    return authRequest("user", "GET", null, access).then(function (user) {
+      if (!user || !user.id) return false;
+      saveSession({ access_token: access, refresh_token: refresh, expires_at: expires, user: user });
+      history.replaceState(null, "", location.pathname + location.search);
+      return true;
+    }).catch(function () { return false; });
+  }
+
+  function withButton(button, action, onError) {
+    if (button.disabled) return;
+    button.disabled = true;
+    return Promise.resolve().then(action).catch(onError).then(function () { button.disabled = false; });
   }
 
   /* ---------------------------------------------------------- 样式注入 */
 
   var CSS = [
     "*{box-sizing:border-box}",
+    ".holiday-simple [hidden]{display:none!important}",
     "body{margin:0;background:#f5fafc;color:#171d1e;font-family:'PingFang SC','HarmonyOS Sans SC','Microsoft YaHei',-apple-system,'Segoe UI',sans-serif;font-size:16px;line-height:1.6;-webkit-text-size-adjust:100%}",
     ".ic{display:inline-block;vertical-align:middle;flex:0 0 auto}",
     ".lowbar{position:sticky;top:0;z-index:50;padding:10px 16px;background:#ffdad6;color:#410002;border-bottom:1px solid #ba1a1a;font-size:13px;line-height:1.6}",
@@ -215,13 +276,17 @@
     ".pill.primary{background:#006877;color:#fff}",
     ".pill.text{background:transparent;color:#006877;padding:8px 12px}",
     ".pill:active{filter:brightness(.94)}",
+    "button:disabled{opacity:.5;cursor:default}",
     ".datewrap{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid #6f797b;border-radius:20px;background:#eff4f6}",
     ".datewrap span{font-size:13px;color:#3f484a;white-space:nowrap}",
     ".datewrap input{border:0;background:transparent;font:inherit;font-size:15px;color:#171d1e;padding:6px 0}",
+    ".topbar--history .controls{margin-left:auto}",
+    "@media(max-width:700px){.topbar--history .topbar-date{width:100%}.topbar-date .datewrap{display:flex}.topbar-date input{min-width:0;flex:1}}",
     ".banner{display:flex;flex-wrap:wrap;align-items:center;gap:12px;padding:12px 20px;background:#ffdad6;color:#410002;border-bottom:1px solid #ba1a1a;font-size:14px}",
     ".banner span{flex:1 1 200px}",
     ".status{margin:16px 20px 0;padding:10px 14px;border:1px solid #bfc8cb;border-radius:12px;background:#eff4f6;color:#3f484a;font-size:14px}",
     ".status.error{border-color:#ba1a1a;color:#ba1a1a}",
+    ".status.status--board-summary{padding:0;border:0;background:transparent}",
     /* 错误红条 + 右侧「前往状态页」按钮的横排布局（仅数据访问失败时启用） */
     ".status--with-link{display:flex;align-items:center;gap:12px;flex-wrap:wrap}",
     ".status--with-link .status__text{flex:1 1 auto;min-width:0}",
@@ -243,8 +308,8 @@
     ".item img{max-width:100%;height:auto;border-radius:8px}",
     ".tags{display:block;margin-top:6px}",
     ".tag{display:inline-block;margin:0 4px 4px 0;padding:2px 10px;border:1px solid #bfc8cb;border-radius:999px;font-size:12px;color:#3f484a}",
-    ".actions{display:flex;justify-content:flex-end;gap:2px;max-height:0;overflow:hidden;opacity:0;transition:max-height .24s cubic-bezier(.5,1,.89,1),opacity .18s cubic-bezier(.5,1,.89,1)}",
-    ".item.selected .actions{max-height:64px;opacity:1}",
+    ".actions{display:flex;justify-content:flex-end;gap:2px;max-height:0;overflow:hidden;visibility:hidden;opacity:0;transition:max-height .24s ease-out,opacity .18s ease-out}",
+    ".item.selected .actions{max-height:64px;visibility:visible;opacity:1}",
     ".empty{padding:64px 20px;text-align:center;color:#3f484a;font-size:17px}",
     ".fab{position:fixed;right:24px;bottom:24px;z-index:30;width:60px;height:60px;display:inline-flex;align-items:center;justify-content:center;border:0;border-radius:18px;background:#006877;color:#fff;cursor:pointer;box-shadow:0 4px 12px rgba(0,0,0,.24);transition:transform .2s cubic-bezier(.5,1,.89,1)}",
     ".fab:active{transform:scale(.94)}",
@@ -254,10 +319,21 @@
     ".fabmenu button:active{background:#cdd3d6}",
     ".backdrop{position:fixed;top:0;right:0;bottom:0;left:0;z-index:60;display:none;align-items:center;justify-content:center;padding:20px;background:rgba(0,0,0,.32)}",
     ".backdrop.open{display:flex}",
-    ".dialog{width:100%;max-width:430px;max-height:86vh;overflow:auto;padding:22px;border-radius:28px;background:#e3e9eb;box-shadow:0 12px 32px rgba(0,0,0,.3)}",
+    "html.simple-modal-open,html.simple-modal-open body{overflow:hidden}",
+    ".dialog{width:100%;max-width:460px;max-height:86vh;overflow:auto;overscroll-behavior:contain;padding:22px;border-radius:28px;background:#e3e9eb;box-shadow:0 12px 32px rgba(0,0,0,.3)}",
+    ".dialog.simple-dialog-wide{width:100%;max-width:1040px;height:100%;max-height:none;border-radius:8px;display:flex;flex-direction:column}",
+    ".simple-dialog-wide>.dialogactions{margin-top:auto;padding-top:12px}",
+    "@media(max-width:700px){.backdrop.simple-wide-backdrop{padding:8px}.dialog.simple-dialog-wide{padding:14px}}",
+    ".backdrop.account-drop{align-items:flex-start;justify-content:flex-end;overflow:hidden;padding:0 20px 8px}",
+    ".backdrop.account-drop > .dialog{max-width:320px;max-height:100%;border-radius:0 0 16px 16px;animation:hs-account-drop .24s cubic-bezier(.2,0,0,1)}",
+    ".backdrop.account-drop.is-closing > .dialog{pointer-events:none;animation:hs-account-retract .18s cubic-bezier(.4,0,1,1) both}",
+    "@media(max-width:700px){.backdrop.account-drop{padding-left:14px;padding-right:14px}}",
+    "@keyframes hs-account-drop{from{transform:translateY(-100%)}to{transform:translateY(0)}}",
+    "@keyframes hs-account-retract{to{transform:translateY(-100%)}}",
+    "@media(prefers-reduced-motion:reduce){.backdrop.account-drop > .dialog,.backdrop.account-drop.is-closing > .dialog{animation:none}}",
     ".dialog h3{margin:0 0 12px;font-size:21px;font-weight:500}",
     ".dialog p{margin:0 0 12px;font-size:15px;color:#3f484a;word-break:break-word}",
-    ".dialogactions{display:flex;justify-content:flex-end;gap:8px;margin-top:8px}",
+    ".dialogactions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:8px;margin-top:8px}",
       // 主操作按钮铺满整行（登录/注册、发布等）：与 .dialogactions 的右对齐不同，
       // 这里让按钮吃掉全部宽度，手机上更好点
       ".actions-block{display:flex;margin-top:12px}",
@@ -266,10 +342,55 @@
     ".field>span{display:block;margin-bottom:6px;font-size:13px;color:#3f484a}",
     ".field input,.field textarea{width:100%;min-height:44px;padding:10px 14px;border:1px solid #6f797b;border-radius:10px;background:#eff4f6;color:#171d1e;font:inherit;font-size:16px}",
     ".field textarea{min-height:150px;resize:vertical;font-size:14px}",
+    ".simple-editor{display:flex;flex:1 0 auto;flex-direction:column;min-width:0;margin-bottom:12px}",
+    ".simple-editor>span{margin:0 0 6px;color:#3f484a;font-size:13px}",
+    ".simple-toolbar{display:flex;flex-wrap:wrap;padding:3px;border:1px solid #6f797b;border-bottom:0;border-radius:8px 8px 0 0;background:#f5fafc}",
+    ".simple-toolbar button,.simple-attachment-draft button{display:inline-flex;align-items:center;justify-content:center;flex:none;width:38px;height:38px;border:0;border-radius:6px;background:transparent;color:#173b40;cursor:pointer}",
+    ".simple-toolbar button:hover,.simple-attachment-draft button:hover{background:#d5e7e9}",
+    ".simple-edit-area{flex:1 0 auto;min-height:150px;padding:10px 12px;border:1px solid #6f797b;border-radius:0 0 8px 8px;background:#fff;word-break:break-word;font-size:16px}",
+    ".simple-rich img,.simple-image-view img{display:block;max-width:100%;height:auto}",
+    ".simple-rich pre{overflow:auto;white-space:pre-wrap}",
+    ".item .simple-rich img,.anntext img{cursor:zoom-in}",
+    ".simple-image-view{display:flex;flex-direction:column;align-items:center;max-width:100%;min-height:0}",
+    ".simple-image-view img{max-height:70vh;object-fit:contain}",
+    ".simple-attachments{display:grid;gap:4px}",
+    ".simple-attachments:not(:empty){margin-top:8px}",
+    ".simple-attachment{min-width:0;padding:4px 8px;border:1px solid #91a5a9;border-radius:6px}",
+    ".simple-attachment a,.simple-attachment-draft li{display:flex;align-items:center;min-width:0;gap:8px;font-size:14px}",
+    ".simple-attachment a{padding:4px 0;color:inherit}",
+    ".simple-attachment a span,.simple-attachment-draft li span:first-child{flex:1;min-width:0;word-break:break-word}",
+    ".simple-attachment small,.simple-attachment-draft small{white-space:nowrap;font-size:12px}",
+    ".simple-attachment audio{display:block;width:100%;max-width:100%;margin:4px 0}",
+    ".simple-attachment-field{min-width:0;margin:0 0 10px;padding:0;border:none;font-size:14px}",
+    ".simple-attachment-field legend{padding:0;color:#3f484a}",
+    ".simple-attachment-draft{margin:4px 0;padding:0;list-style:none}",
+    ".simple-attachment-draft li{padding:0 6px;border-bottom:1px solid #aab9bb}",
+    ".simple-attachment-status{display:block;margin-top:4px;color:#3f484a}",
+    ".dialog p.simple-notice{word-break:break-word}",
+    ".userrow{padding:8px 0;border-bottom:1px solid #aab9bb;word-break:break-word}",
+    ".userrow .chip{display:inline-block;margin:0 6px;font-size:13px;color:#3f484a}",
     ".card{max-width:460px;margin:24px auto;padding:24px;border:1px solid #bfc8cb;border-radius:24px;background:#eff4f6}",
     ".card h2{margin:0 0 14px;font-size:22px;font-weight:500}",
     ".card h2:not(:first-child){margin-top:22px}",
     ".tabs{display:flex;gap:8px;margin:0 0 12px}.tabs .pill{flex:1;justify-content:center}",
+    "body.simple-footer-drawer{height:100vh;height:100dvh;overflow:hidden}",
+    "#simple-frame{position:relative;top:0;height:100%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;transition:top .22s ease-out}",
+    "#simple-frame::-webkit-scrollbar,.simple-license::-webkit-scrollbar{display:none}",
+    ".lowbar{position:relative}",
+    ".simple-footer-drawer .fab{bottom:calc(24px + var(--simple-footer-shift,0px))}",
+    ".simple-footer-drawer .fabmenu{bottom:calc(96px + var(--simple-footer-shift,0px))}",
+    ".simple-modal-open #simple-frame,.simple-modal-open .simple-license{overflow:hidden}",
+    ".simple-license{position:fixed;z-index:25;left:0;right:0;bottom:0;max-height:65vh;overflow:auto;overscroll-behavior:contain;text-align:center;padding:16px 14px 20px;border-top:1px solid #bfc8cb;background:#e9f1f2;color:#253638;font-size:14px}",
+    ".simple-license[hidden]{display:none}",
+    ".simple-license p{margin:4px 0}",
+    ".simple-license a{color:inherit}",
+    ".simple-license__links a{display:inline-block;padding:8px}",
+    ".simple-license__links img{display:block;width:22px;height:22px}",
+    ".simple-footer-toggle:not(:focus){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}",
+    ".simple-footer-toggle:focus{margin:8px}",
+    ".simple-scroll-thumb{position:fixed;z-index:21;right:4px;width:3px;border-radius:2px;background:#758589;opacity:.8;pointer-events:none}",
+    "@media(min-width:1120px) and (min-height:550px){[data-holiday-theme] .simple-license{left:var(--holiday-gutter,0);right:var(--holiday-gutter,0)}[data-holiday-theme] .simple-scroll-thumb{right:calc(var(--holiday-gutter,0px) + 4px)}}",
+    "@media(prefers-reduced-motion:reduce){#simple-frame{transition:none}}",
     "@media(max-width:700px){.cols{display:block}.topbar{padding:10px 14px}}"
   ].join("");
 
@@ -286,6 +407,127 @@
     style.id = "hs-simple-style";
     style.appendChild(document.createTextNode(CSS));
     document.head.appendChild(style);
+  }
+
+  function setupLicenseFooter() {
+    var frame = document.createElement("div");
+    frame.id = "simple-frame";
+    var body = document.body;
+    Array.prototype.slice.call(body.children).forEach(function (node) {
+      if (!node.matches("script,style,.fab,.fabmenu,.backdrop,.holiday-atmosphere")) frame.appendChild(node);
+    });
+    body.insertBefore(frame, body.firstChild);
+    body.classList.add("simple-footer-drawer");
+    var toggle = document.createElement("button");
+    toggle.type = "button";
+    toggle.className = "pill text simple-footer-toggle";
+    toggle.textContent = "开源许可证";
+    toggle.setAttribute("aria-controls", "license-footer");
+    toggle.setAttribute("aria-expanded", "false");
+    frame.appendChild(toggle);
+
+    var footer = document.createElement("footer");
+    footer.id = "license-footer";
+    footer.className = "simple-license";
+    footer.hidden = true;
+    var license = ' href="https://www.gnu.org/licenses/agpl-3.0.html" target="_blank" rel="noopener noreferrer"';
+    footer.innerHTML = "<a" + license + '><img src="../assets/agplv3.svg" width="155" height="51" alt="GNU AGPL v3.0"></a>' +
+      "<p>采用 <a" + license + '>GNU AGPL v3.0</a> 协议开源 · ' +
+      '<a href="https://github.com/DogOfFurina114514/HomeworkShower" target="_blank" rel="noopener noreferrer">源代码</a></p>' +
+      '<p>by DogOfFurina114514</p><p class="simple-license__links">' + [
+        ["GitHub", "github", "https://github.com/DogOfFurina114514"],
+        ["哔哩哔哩", "bilibili", "https://space.bilibili.com/1275382346"],
+        ["QQ", "qq", "https://qm.qq.com/q/pD0PC6tQju"],
+        ["Telegram", "telegram", "https://t.me/DogOfFurina"]
+      ].map(function (link) {
+        return '<a href="' + link[2] + '" target="_blank" rel="noopener noreferrer" title="' + link[0] +
+          '"><img src="../assets/' + link[1] + '.svg" alt="' + link[0] + '"></a>';
+      }).join("") + "</p>";
+    body.appendChild(footer);
+
+    var thumb = document.createElement("div");
+    thumb.className = "simple-scroll-thumb";
+    thumb.setAttribute("aria-hidden", "true");
+    body.appendChild(thumb);
+    var open = false;
+    var shift = 0;
+    var touchStart = 0;
+    var touchConsumed = false;
+    var transitionTimer = 0;
+
+    function updateThumb() {
+      var range = frame.scrollHeight - frame.clientHeight;
+      thumb.hidden = range <= 1;
+      if (thumb.hidden) return;
+      var track = Math.max(32, frame.clientHeight - 16);
+      var size = Math.min(track, Math.max(24, track * frame.clientHeight / frame.scrollHeight));
+      thumb.style.height = Math.round(size) + "px";
+      thumb.style.top = Math.round(8 - shift + frame.scrollTop / range * (track - size)) + "px";
+    }
+    function syncShift() {
+      shift = open ? footer.offsetHeight : 0;
+      frame.style.top = -shift + "px";
+      document.documentElement.style.setProperty("--simple-footer-shift", shift + "px");
+      updateThumb();
+    }
+    function setOpen(value, moveFocus) {
+      if (value === open) return;
+      open = value;
+      window.clearTimeout(transitionTimer);
+      toggle.setAttribute("aria-expanded", String(open));
+      if (open) footer.hidden = false;
+      else if (!moveFocus) footer.setAttribute("aria-hidden", "true");
+      syncShift();
+      if (open) footer.removeAttribute("aria-hidden");
+      else {
+        footer.setAttribute("aria-hidden", "true");
+        transitionTimer = window.setTimeout(function () { if (!open) footer.hidden = true; }, 220);
+      }
+      if (moveFocus) (open ? footer.querySelector("a") : toggle).focus();
+    }
+    function scrollGesture(delta, target) {
+      if (!delta || document.documentElement.classList.contains("simple-modal-open")) return false;
+      if (open) {
+        if (target === footer && footer.scrollHeight > footer.clientHeight + 1) {
+          if (delta > 0) return footer.scrollTop + footer.clientHeight >= footer.scrollHeight - 1;
+          if (footer.scrollTop > 0) return false;
+        }
+        if (delta < 0) setOpen(false, footer.contains(document.activeElement));
+        return true;
+      }
+      if (delta > 0 && frame.scrollTop + frame.clientHeight >= frame.scrollHeight - 1) {
+        setOpen(true, false);
+        return true;
+      }
+      return false;
+    }
+    [frame, footer].forEach(function (el) {
+      el.addEventListener("wheel", function (event) {
+        if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && scrollGesture(event.deltaY, el)) event.preventDefault();
+      }, { passive: false });
+      el.addEventListener("touchstart", function (event) {
+        touchStart = event.touches[0].clientY;
+        touchConsumed = false;
+      }, { passive: true });
+      el.addEventListener("touchmove", function (event) {
+        if (event.touches.length !== 1) return;
+        var delta = touchStart - event.touches[0].clientY;
+        if (touchConsumed || (Math.abs(delta) > 7 && scrollGesture(delta, el))) {
+          touchConsumed = true;
+          if (event.cancelable) event.preventDefault();
+        }
+      }, { passive: false });
+    });
+    toggle.onclick = function () { setOpen(!open, true); };
+    footer.onkeydown = function (event) { if (event.key === "Escape") setOpen(false, true); };
+    frame.addEventListener("scroll", updateThumb, { passive: true });
+    window.addEventListener("resize", syncShift);
+    if (window.ResizeObserver) {
+      var observer = new ResizeObserver(updateThumb);
+      observer.observe(frame);
+      Array.prototype.forEach.call(frame.children, function (child) { observer.observe(child); });
+    }
+    updateThumb();
   }
 
   /* ---------------------------------------------------------- 通用组件 */
@@ -319,16 +561,18 @@
     options = options || {};
     var current = session();
     var html = '<header class="topbar' + (options.hideStatus ? '' : ' status-topbar') +
-      '"><h1 class="topbar__title">' + escapeHtml(options.title || config.siteName || "作业") + "</h1>";
+      (options.datePicker ? ' topbar--history' : '') + '"><h1 class="topbar__title">' +
+      escapeHtml(options.title || config.siteName || "作业") + '</h1>';
+    // 网站状态：全局入口，所有页面都显示（除非显式传 hideStatus: true），放在最左，新标签页打开
     if (!options.hideStatus) {
       html += '<a class="pill" data-status-control href="' + STATUS_PAGE_URL + '" target="_blank" rel="noopener">' +
         icon("status", 18) + '<span data-status-badge>网站状态</span></a>';
     }
-    html += '<div class="controls" data-status-actions>';
     if (options.datePicker) {
-      html += '<label class="datewrap">' + icon("calendar", 18) + "<span>发布日期</span>" +
-        '<input type="date" id="date-picker" /></label>';
+      html += '<div class="topbar-date"><label class="datewrap">' + icon("calendar", 18) + "<span>发布日期</span>" +
+        '<input type="date" id="date-picker" /></label></div>';
     }
+    html += '<div class="controls" data-status-actions>';
     if (options.back) {
       html += '<a class="pill text" href="' + options.back + '">' + icon("back", 18) + "回到今天</a>";
     }
@@ -353,15 +597,19 @@
 
   function fab(onExport) {
     var html = '<div class="fabmenu" id="fab-menu">' +
+      (canEdit() ? '<button type="button" id="menu-create">' + icon("add", 18) + "新建作业</button>" : "") +
       (canEdit() ? '<button type="button" id="menu-announcement">' + icon("note", 18) + "新建公告</button>" : "") +
       (isPublisher() ? '<button type="button" id="menu-publish">' + icon("upload", 18) + "发布作业</button>" : "") +
       '<button type="button" id="menu-export">' + icon("export", 18) + "导出作业</button></div>" +
-      '<button class="fab" id="fab" aria-label="编辑">' + icon("pencil", 26) + "</button>";
+      '<button class="fab" id="fab" aria-label="编辑" aria-controls="fab-menu" aria-expanded="false">' + icon("pencil", 26) + "</button>";
     document.body.insertAdjacentHTML("beforeend", html);
-    $("fab").onclick = function () {
-      var menu = $("fab-menu");
-      menu.className = menu.className.indexOf("open") >= 0 ? "fabmenu" : "fabmenu open";
-    };
+    function toggleMenu(open) {
+      $("fab-menu").className = "fabmenu" + (open ? " open" : "");
+      $("fab").setAttribute("aria-expanded", String(open));
+    }
+    $("fab").onclick = function () { toggleMenu(this.getAttribute("aria-expanded") !== "true"); };
+    $("fab-menu").addEventListener("click", function () { toggleMenu(false); });
+    if ($("menu-create")) $("menu-create").onclick = function () { editItem(); };
     if ($("menu-announcement")) $("menu-announcement").onclick = function () { openAnnouncementDialog(); };
     if ($("menu-publish")) $("menu-publish").onclick = function () { location.href = pageUrl("publish"); };
     $("menu-export").onclick = onExport || function () {};
@@ -369,23 +617,92 @@
 
   function dialog(options) {
     var backdrop = document.createElement("div");
-    backdrop.className = "backdrop open";
+    var previousFocus = document.activeElement;
+    backdrop.className = "backdrop open" + (options.account ? " account-drop" : "") +
+      (options.wide ? " simple-wide-backdrop" : "");
     var buttons = (options.actions || []).map(function (action, index) {
-      return '<button class="pill ' + (action.primary ? "primary" : "text") + '" data-i="' + index + '">' +
+      return '<button type="button" class="pill ' + (action.primary ? "primary" : "text") + '" data-i="' + index + '">' +
         escapeHtml(action.label) + "</button>";
     }).join("");
-    backdrop.innerHTML = '<div class="dialog"><h3>' + escapeHtml(options.title) + "</h3>" +
+    backdrop.innerHTML = '<div class="dialog' + (options.wide ? " simple-dialog-wide" : "") +
+      '" role="dialog" aria-modal="true" aria-label="' + escapeHtml(options.title) + '" tabindex="-1"><h3>' + escapeHtml(options.title) + "</h3>" +
       (options.body || "") + '<div class="dialogactions">' + buttons + "</div></div>";
+    var content = backdrop.firstElementChild;
+    var accountBar = options.account && document.querySelector(".topbar");
+    var accountObserver;
+    function positionAccount() {
+      backdrop.style.top = Math.max(0, accountBar.getBoundingClientRect().bottom) + "px";
+    }
+    if (accountBar) {
+      positionAccount();
+      if (window.ResizeObserver) {
+        accountObserver = new ResizeObserver(positionAccount);
+        accountObserver.observe(accountBar);
+      } else window.addEventListener("resize", positionAccount);
+    }
     document.body.appendChild(backdrop);
+    document.documentElement.classList.add("simple-modal-open");
+    document.addEventListener("keydown", onKeys);
+    content.focus();
 
-    function close() {
+    function remove() {
+      if (accountObserver) accountObserver.disconnect();
+      if (accountBar) window.removeEventListener("resize", positionAccount);
       if (backdrop.parentNode) document.body.removeChild(backdrop);
+      document.removeEventListener("keydown", onKeys);
+      if (!document.querySelector(".backdrop.open")) {
+        document.documentElement.classList.remove("simple-modal-open");
+        if (previousFocus && document.body.contains(previousFocus)) previousFocus.focus();
+      }
       if (options.onClose) options.onClose();
+    }
+    var closing = false;
+    function close() {
+      if (closing || (options.canClose && !options.canClose())) return;
+      closing = true;
+      if (!options.account || (window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches)) {
+        remove();
+        return;
+      }
+      backdrop.classList.add("is-closing");
+      if (content.contains(document.activeElement)) document.activeElement.blur();
+      backdrop.setAttribute("aria-hidden", "true");
+      backdrop.setAttribute("inert", "");
+      if (!("inert" in backdrop)) {
+        Array.prototype.forEach.call(content.querySelectorAll("[data-i]"), function (button) {
+          button.tabIndex = -1;
+        });
+      }
+      var timeout = window.setTimeout(finish, 230);
+      content.addEventListener("animationend", finish);
+      function finish(event) {
+        if (event && (event.target !== content || event.animationName !== "hs-account-retract")) return;
+        window.clearTimeout(timeout);
+        content.removeEventListener("animationend", finish);
+        remove();
+      }
+    }
+    function onKeys(event) {
+      var open = document.querySelectorAll(".backdrop.open:not(.is-closing)");
+      if (open[open.length - 1] !== backdrop || event.defaultPrevented) return;
+      if (event.key === "Escape" || event.key === "Esc") {
+        event.preventDefault();
+        close();
+      } else if (event.key === "Tab") {
+        var controls = Array.prototype.filter.call(content.querySelectorAll("button,a[href],input,select,textarea,[contenteditable=true]"),
+          function (el) { return !el.disabled && el.getClientRects().length > 0; });
+        if (!controls.length || (event.shiftKey && document.activeElement === controls[0]) ||
+            (!event.shiftKey && document.activeElement === controls[controls.length - 1]) ||
+            controls.indexOf(document.activeElement) === -1) {
+          event.preventDefault();
+          (controls[event.shiftKey ? controls.length - 1 : 0] || content).focus();
+        }
+      }
     }
     Array.prototype.forEach.call(backdrop.querySelectorAll("[data-i]"), function (node) {
       node.onclick = function () {
         var action = options.actions[Number(node.getAttribute("data-i"))];
-        if (action && action.onClick) action.onClick(close);
+        if (action && action.onClick) action.onClick(close, node, content);
         else close();
       };
     });
@@ -447,7 +764,7 @@
     return true;
   }
 
-  function message(text, isError) {
+  function message(text, isError, kind) {
     var el = $("status");
     if (!el) return;
     var t = String(text === null || text === undefined ? "" : text);
@@ -464,8 +781,31 @@
       el.className = "status error status--with-link";
     } else {
       el.innerHTML = escapeHtml(text);
-      el.className = isError ? "status error" : "status";
+      el.className = isError ? "status error" : kind === "summary" ? "status status--board-summary" : "status";
     }
+  }
+
+  function notice(el, text, isError) {
+    el.className = "status simple-notice" + (isError ? " error" : "");
+    el.textContent = text;
+    el.hidden = !text;
+  }
+
+  function viewImage(image) {
+    var source = image.currentSrc || image.src;
+    var src = escapeHtml(source);
+    var name = image.alt || "图片";
+    var bucket = config.supabaseUrl + "/storage/v1/object/public/homework-images/";
+    var download = source.indexOf(bucket) === 0 ?
+      source.split("#")[0] + (source.indexOf("?") >= 0 ? "&" : "?") + "download=" + encodeURIComponent(name) : source;
+    dialog({
+      title: "查看图片",
+      wide: true,
+      body: '<div class="simple-image-view"><img src="' + src + '" alt="' + escapeHtml(image.alt) + '">' +
+        '<a href="' + escapeHtml(download) + '" class="pill text" download="' + escapeHtml(name) + '">' +
+        icon("download", 18) + "下载图片</a></div>",
+      actions: [{ label: "关闭", primary: true }]
+    });
   }
 
   function renderBoard(rows, options) {
@@ -477,7 +817,7 @@
       return;
     }
     var groups = [];
-    var index = {};
+    var index = Object.create(null);
     rows.forEach(function (row) {
       var subject = String(row.subject || "其它").replace(/^\s+|\s+$/g, "") || "其它";
       if (!index[subject]) {
@@ -499,29 +839,54 @@
             var expired = isRowExpired(item);
             var editable = !!options.canManage && !expired;
             var selected = options.selectedId && String(options.selectedId) === String(item.id);
-            var content = item.content_html ? item.content_html : escapeHtml(item.content).replace(/\n/g, "<br>");
+            var content = contents.richHtml(item);
+            var id = escapeHtml(item.id);
             var tags = (item.tags || []).length ? '<span class="tags">' + item.tags.map(function (tag) {
               return '<span class="tag">' + escapeHtml(tag) + "</span>";
             }).join("") + "</span>" : "";
             var actions = editable ? '<span class="actions">' +
-              '<button class="pill text" data-edit="' + item.id + '">' + icon("edit", 18) + "修改</button>" +
-              '<button class="pill text" data-delete="' + item.id + '">' + icon("trash", 18) + "删除</button></span>" : "";
+              '<button type="button" class="pill text" data-edit="' + id + '">' + icon("edit", 18) + "修改</button>" +
+              '<button type="button" class="pill text" data-delete="' + id + '">' + icon("trash", 18) + "删除</button></span>" : "";
             return '<div class="item' + (expired ? " expired" : "") + (selected ? " selected" : "") +
-              (editable ? " clickable" : "") + '" data-id="' + item.id + '">' + content + tags + actions + "</div>";
+              (editable ? " clickable" : "") + '" data-id="' + id + '"' + (editable ? ' tabindex="0"' : "") +
+              '><div class="simple-rich">' + content + "</div>" + tags +
+              '<div class="simple-attachments">' + contents.renderAttachments(attachmentGroups[String(item.id)]) +
+              "</div>" + actions + "</div>";
           }).join("") + "</section>";
       }).join("") + "</div>";
     }).join("") + "</div>";
   }
 
-  /** 个人中心：所有简版页面共用；发布者额外有「管理用户」 */
+  /** 个人中心：发布者额外有管理入口 */
   function bindAccount() {
     var button = $("account-button");
     if (!button || !session()) return;
     $("account-label").innerHTML = "个人中心";
     button.setAttribute("href", "#");
+    var closeAccount = null;
     button.onclick = function (event) {
       event.preventDefault();
+      if (closeAccount) {
+        closeAccount();
+        return;
+      }
       var actions = [];
+      if (window.hsHolidays) {
+        actions.push({
+          label: "主题设置",
+          onClick: function (close) {
+            close();
+            dialog({
+              title: "主题设置",
+              body: '<div class="holiday-settings"><label for="simple-theme-select"><span>节日主题</span>' +
+                '<select id="simple-theme-select" data-holiday-preference></select></label>' +
+                '<span data-holiday-forced hidden>当前为考试主题</span></div>',
+              actions: [{ label: "关闭", primary: true }]
+            });
+            window.hsHolidays.bindPreference($("simple-theme-select"));
+          }
+        });
+      }
       actions.push({
         label: "安全中心",
         onClick: function (close) {
@@ -537,65 +902,75 @@
             manageUsers();
           }
         });
+        actions.push({
+          label: "节日管理",
+          onClick: function (close) {
+            close();
+            location.href = pageUrl("holidays");
+          }
+        });
       }
       actions.push({
         label: "退出登录",
         onClick: function (close) {
           close();
-          try { window.localStorage.removeItem(STORAGE_KEY); } catch (error) {}
-          location.href = pageUrl("login");
+          var current = session();
+          forgetSession();
+          if (current) authRequest("logout?scope=local", "POST", null, current.accessToken).catch(function () {});
+          location.replace(pageUrl("login"));
         }
       });
       actions.push({ label: "关闭", primary: true });
-      dialog({
+      closeAccount = dialog({
         title: "个人中心",
+        account: true,
         body: "<p>当前身份：<b>" + roleLabel(profile ? profile.role : "user") + "</b><br>" +
           escapeHtml((session() || {}).email || "") + "</p>",
-        actions: actions
+        actions: actions,
+        onClose: function () { closeAccount = null; }
       });
     };
   }
 
   /** 管理用户（仅发布者）：设/撤管理员、封禁/解封 */
   function manageUsers() {
-    var close = dialog({ title: "管理用户", body: '<p class="status" id="users-status">正在加载…</p><div class="list" id="users"></div>', actions: [] });
+    dialog({
+      title: "管理用户",
+      body: '<p class="status" id="users-status" role="status">正在加载…</p><div id="users"></div>',
+      actions: [{ label: "关闭", primary: true }]
+    });
+    var box = $("users");
+    var status = $("users-status");
 
     function paint() {
-      api("rpc/admin_list_users", { method: "POST", body: {} })
+      return api("rpc/admin_list_users", { method: "POST", body: {} })
         .then(function (users) {
-          var box = $("users");
-          if (!box) return;
-          if (!users || !users.length) return void (box.innerHTML = "<p>还没有其他用户。</p>");
-          box.innerHTML = users.map(function (user) {
+          notice(status, "", false);
+          box.innerHTML = (users || []).map(function (user) {
             var locked = user.role === "publisher";
             return '<div class="userrow"><div class="who"><strong>' + escapeHtml(user.email || "（无邮箱）") +
               '</strong><span class="chip">' + roleLabel(user.role) + (user.banned ? " · 已封禁" : "") + "</span></div>" +
               (locked ? "<span>不可修改</span>" : '<div class="dialogactions">' +
-                '<button class="pill text" data-role="' + user.id + '" data-next="' + (user.role === "admin" ? "user" : "admin") + '">' +
+                '<button type="button" class="pill text" data-role="' + escapeHtml(user.id) + '" data-next="' + (user.role === "admin" ? "user" : "admin") + '">' +
                 (user.role === "admin" ? "移除管理员" : "设为管理员") + "</button>" +
-                '<button class="pill text" data-ban="' + user.id + '" data-next="' + (user.banned ? "false" : "true") + '">' +
+                '<button type="button" class="pill text" data-ban="' + escapeHtml(user.id) + '" data-next="' + (user.banned ? "false" : "true") + '">' +
                 (user.banned ? "解封" : "封禁") + "</button></div>") + "</div>";
-          }).join("");
-          Array.prototype.forEach.call(box.querySelectorAll("[data-role],[data-ban]"), function (node) {
-            node.onclick = function () {
-              var asRole = node.getAttribute("data-role");
-              var promise = asRole
-                ? api("rpc/admin_set_role", { method: "POST", body: { p_user_id: asRole, p_role: node.getAttribute("data-next") } })
-                : api("rpc/admin_set_banned", { method: "POST", body: { p_user_id: node.getAttribute("data-ban"), p_banned: node.getAttribute("data-next") === "true" } });
-              promise.then(function () { paint(); }).catch(function (error) {
-                var status = $("users-status");
-                if (status) { status.className = "status error"; status.innerHTML = escapeHtml(error.message); }
-              });
-            };
-          });
-          close();
-          dialog({ title: "管理用户", body: box.outerHTML, actions: [{ label: "关闭", primary: true }] });
-        })
-        .catch(function (error) {
-          var status = $("users-status");
-          if (status) { status.className = "status error"; status.innerHTML = escapeHtml(error.message); }
-        });
+          }).join("") || "<p>还没有其他用户。</p>";
+        }).catch(function (error) { notice(status, "读取用户失败：" + error.message, true); });
     }
+    box.onclick = function (event) {
+      var button = closest(event.target, "[data-role],[data-ban]", box);
+      if (!button || button.disabled) return;
+      var asRole = button.getAttribute("data-role");
+      var next = button.getAttribute("data-next");
+      button.disabled = true;
+      var request = asRole
+        ? api("rpc/admin_set_role", { method: "POST", body: { p_user_id: asRole, p_role: next } })
+        : api("rpc/admin_set_banned", { method: "POST", body: { p_user_id: button.getAttribute("data-ban"), p_banned: next === "true" } });
+      request.then(paint).catch(function (error) {
+        notice(status, "操作失败：" + error.message, true);
+      }).then(function () { button.disabled = false; });
+    };
     paint();
   }
   /* ---------------------------------------------------------- 页面：看板 */
@@ -612,10 +987,13 @@
     var selectedId = null;
     var currentDate = "";
     var manage = false;
+    var boardHistory = false;
+    var loadTicket = 0;
+    var attachmentGroups = Object.create(null);
 
     function exportJson() {
       var subjects = [];
-      var index = {};
+      var index = Object.create(null);
       rows.forEach(function (row) {
         var subject = row.subject || "其它";
         if (!index[subject]) {
@@ -624,29 +1002,76 @@
         }
         index[subject].homeworks.push({
           content: row.content,
-          contentHtml: row.content_html,
+          contentHtml: contents.sanitizeHtml(row.content_html) || null,
           tags: row.tags || [],
-          dueDate: row.due_date
+          dueDate: row.due_date,
+          expired: isRowExpired(row)
         });
       });
       var blob = new Blob([JSON.stringify({ format: "stickyhomeworks2.homeworks", publishedOn: currentDate, subjects: subjects }, null, 2)], { type: "application/json" });
       var link = document.createElement("a");
       link.href = URL.createObjectURL(blob);
       link.download = "作业-" + (currentDate || "latest") + ".json";
+      document.body.appendChild(link);
       link.click();
+      document.body.removeChild(link);
+      window.setTimeout(function () { URL.revokeObjectURL(link.href); }, 1000);
+    }
+
+    function loadLatest() {
+      message("正在加载…");
+      return api("publish_batches?select=published_on&order=published_on.desc&limit=400")
+        .then(function (batches) {
+          var dates = (batches || []).map(function (row) { return row.published_on; });
+          if (!dates.length) {
+            loadDay("");
+            return void message("还没有发布过作业。");
+          }
+          var today = todayString();
+          return loadDay(dates.indexOf(today) >= 0 ? today : dates[0]);
+        }).catch(function (error) { message("读取发布记录失败：" + error.message, true); });
+    }
+
+    function paintBoard() {
+      renderBoard(rows, { canManage: manage, selectedId: selectedId,
+        emptyText: boardHistory ? "这一天没有作业" : "今天没有需要做的作业" });
     }
 
     function loadDay(date) {
+      var ticket = ++loadTicket;
+      if (currentDate !== date) selectedId = null;
+      currentDate = date;
+      if (!date) {
+        rows = [];
+        attachmentGroups = Object.create(null);
+        $("board").textContent = "";
+        return Promise.resolve();
+      }
       message("正在加载…");
-      api("homeworks?select=id,subject,content,content_html,tags,due_date,expired,sort_order&published_on=eq." + date + "&order=subject.asc,sort_order.asc")
+      return api("homeworks?select=id,subject,content,content_html,tags,due_date,expired,sort_order&published_on=eq." +
+        encodeURIComponent(date) + "&order=subject.asc,sort_order.asc")
         .then(function (data) {
-          rows = data;
+          if (ticket !== loadTicket) return;
+          rows = data || [];
+          attachmentGroups = Object.create(null);
           // 权限只看角色，过不过期是逐条判定的
           manage = canEdit();
-          message(formatDate(date) + " · 共 " + rows.length + " 条作业" + (manage ? " · 点击作业可修改或删除" : ""));
-          renderBoard(rows, { canManage: manage, selectedId: selectedId, emptyText: "今天没有需要做的作业" });
+          var editable = rows.filter(function (row) { return !isRowExpired(row); }).length;
+          var detail = !manage ? "" : !boardHistory ? " · 点击作业可修改或删除" :
+            editable ? " · " + editable + " 条未过期可修改" : " · 这一天的作业都已过期";
+          message(formatDate(date) + " · 共 " + rows.length + " 条作业" + detail, false, "summary");
+          paintBoard();
+          return contents.readAttachments(rows.map(function (row) { return Number(row.id); })).then(function (data) {
+            if (ticket !== loadTicket) return;
+            attachmentGroups = data;
+            Array.prototype.forEach.call($("board").querySelectorAll(".item[data-id] .simple-attachments"), function (host) {
+              host.innerHTML = contents.renderAttachments(data[host.parentNode.getAttribute("data-id")]);
+            });
+          }).catch(function (error) {
+            if (window.console) console.warn("[简版] 读取附件失败：", error.message);
+          });
         })
-        .catch(function (error) { message("加载失败：" + error.message, true); });
+        .catch(function (error) { if (ticket === loadTicket) message("加载失败：" + error.message, true); });
     }
 
     function findRow(id) {
@@ -655,57 +1080,126 @@
     }
 
     function editItem(id) {
-      if (!manage) return void message("你的修改权限已被撤销", true);
-      var row = findRow(id);
-      if (!row) return;
+      if (!canEdit()) return void message("你的修改权限已被撤销", true);
+      var creating = !id;
+      var row = creating ? {} : findRow(id);
+      if (!row || isRowExpired(row)) return;
+      var savedId = id || null;
+      var savedDate = "";
+      var refreshOnClose = false;
+      var saving = false;
+      var insertingImage = false;
+      var rich;
+      var attachments;
       dialog({
-        title: "修改作业",
-        body: '<label class="field"><span>科目</span><input id="edit-subject" value="' + escapeHtml(row.subject || "") + '" /></label>' +
-          '<label class="field"><span>期限（年-月-日）</span><input id="edit-due" value="' + escapeHtml(row.due_date || "") + '" /></label>' +
-          '<label class="field"><span>标签（逗号分隔）</span><input id="edit-tags" value="' + escapeHtml((row.tags || []).join(", ")) + '" /></label>' +
-          '<label class="field"><span>内容（纯文本）</span><textarea id="edit-content">' + escapeHtml(row.content || "") + "</textarea></label>",
+        title: creating ? "新建作业" : "修改作业",
+        wide: true,
+        canClose: function () { return !saving && !insertingImage; },
+        onClose: function () {
+          if (!refreshOnClose) return;
+          if (boardHistory) loadDay(currentDate);
+          else if (creating) {
+            selectedId = null;
+            if (savedDate) loadDay(savedDate);
+            else loadLatest();
+          } else loadDay(currentDate);
+        },
+        body: '<label class="field"><span>科目</span><input id="edit-subject" autocomplete="off" value="' + escapeHtml(row.subject || "") + '" /></label>' +
+          '<label class="field"><span>期限</span><input type="date" id="edit-due" value="' + escapeHtml(row.due_date || "") + '" /></label>' +
+          '<label class="field"><span>标签（逗号分隔）</span><input id="edit-tags" autocomplete="off" value="' + escapeHtml((row.tags || []).join(", ")) + '" /></label>' +
+          contents.editorMarkup("edit-content") +
+          '<fieldset class="simple-attachment-field"><legend>附件（最多 2 个，每个 50 MB）</legend>' +
+          '<ul class="simple-attachment-draft"></ul><button type="button" class="pill simple-attachment-add">' +
+          icon("add", 18) + '添加附件</button><input type="file" class="simple-attachment-input" hidden>' +
+          '<small class="simple-attachment-status" aria-live="polite"></small></fieldset>' +
+          '<p id="edit-message" class="status simple-notice" role="status" hidden></p>',
         actions: [
           { label: "取消" },
           {
             label: "保存",
             primary: true,
-            onClick: function (close) {
+            onClick: function (close, button) {
+              if (saving || insertingImage) return;
+              if (!canEdit()) return report("你的修改权限已被撤销。", true);
+              var body = rich.read();
+              if (!body) return report("内容不能为空。", true);
               var due = $("edit-due").value;
-              var tags = $("edit-tags").value.split(",").map(function (tag) {
-                return tag.replace(/^\s+|\s+$/g, "");
-              }).filter(function (tag) { return !!tag; });
-              api("homeworks?id=eq." + id, {
-                method: "PATCH",
-                body: {
-                  subject: $("edit-subject").value || "其它",
-                  content: $("edit-content").value,
-                  content_html: null,
-                  tags: tags,
-                  due_date: due || null,
-                  due_time: due ? due + "T00:00:00" : null
+              if (due && !/^\d{4}-\d{2}-\d{2}$/.test(due)) return report("请输入正确的期限日期。", true);
+              var subject = $("edit-subject").value.trim() || "其它";
+              var tags = $("edit-tags").value.split(/[,，]/).map(function (tag) { return tag.trim(); }).filter(Boolean);
+              saving = true;
+              button.disabled = true;
+              attachments.setLocked(true);
+              report("正在保存…", false);
+              var written = false;
+              var request = savedId ? api("homeworks?id=eq." + savedId, { method: "PATCH", prefer: "return=representation", body: {
+                subject: subject, content: body.text, content_html: body.html, tags: tags,
+                due_date: due || null, due_time: due ? due + "T00:00:00" : null
+              } }) : api("rpc/create_homework", { method: "POST", body: {
+                p_subject: subject, p_content: body.text, p_content_html: body.html, p_tags: tags, p_due_date: due || null
+              } });
+              request.then(function (data) {
+                if (savedId && (!data || !data.length)) throw new Error("作业未更新，可能已过期或不再可编辑。");
+                if (!savedId) {
+                  savedId = Number(data && data.id);
+                  if (!savedId) throw new Error("没有收到新作业编号，请关闭后刷新核对。");
+                  savedDate = data.publishedOn || "";
                 }
-              }).then(function () { close(); loadDay(currentDate); })
-                .catch(function (error) { message("保存失败：" + error.message, true); });
+                written = true;
+                refreshOnClose = true;
+                report("作业已保存，正在同步附件…", false);
+                return attachments.save(savedId);
+              }).then(function () {
+                saving = false;
+                close();
+              }).catch(function (error) {
+                saving = false;
+                button.disabled = false;
+                attachments.setLocked(false);
+                report((written ? "作业内容已保存，附件同步失败，可重试：" : "保存失败：") + error.message, true);
+              });
             }
           }
         ]
       });
+      var root = closest($("edit-content"), ".dialog");
+      var saveButton = root.querySelector(".dialogactions .primary");
+      var report = function (text, error) { notice(root.querySelector("#edit-message"), text, error); };
+      rich = contents.bindEditor(root, row, report, function (value) {
+        insertingImage = value;
+        saveButton.disabled = value || saving;
+      });
+      attachments = contents.bindAttachments(root, id);
     }
 
     function deleteItem(id) {
-      if (!manage) return void message("你的修改权限已被撤销", true);
+      if (!canEdit()) return void message("你的修改权限已被撤销", true);
+      var row = findRow(id);
+      if (!row || isRowExpired(row)) return;
+      var deleting = false;
       dialog({
         title: "删除这条作业？",
-        body: "<p>删除后无法恢复。只有未过期的作业可以修改或删除。</p>",
+        body: '<p>删除后无法恢复。只有未过期的作业可以修改或删除。</p><p class="status" role="status" hidden></p>',
+        canClose: function () { return !deleting; },
         actions: [
           { label: "取消" },
           {
             label: "删除",
             primary: true,
-            onClick: function (close) {
-              api("homeworks?id=eq." + id, { method: "DELETE" })
-                .then(function () { close(); loadDay(currentDate); })
-                .catch(function (error) { message("删除失败：" + error.message, true); });
+            onClick: function (close, button, root) {
+              if (deleting) return;
+              deleting = button.disabled = true;
+              api("homeworks?id=eq." + id, { method: "DELETE", prefer: "return=representation" })
+                .then(function (data) {
+                  if (!data || !data.length) throw new Error("作业未删除，可能已过期或不再可编辑。");
+                  deleting = false;
+                  selectedId = null;
+                  close();
+                  loadDay(currentDate);
+                }).catch(function (error) {
+                  deleting = button.disabled = false;
+                  notice(root.querySelector("[role=status]"), "删除失败：" + error.message, true);
+                });
             }
           }
         ]
@@ -714,14 +1208,17 @@
 
     /** 作业卡片的点击/选中/编辑入口。主界面和时光机共用同一套（时光机现在也能改未过期的作业）。 */
     function bindBoard() {
-      $("board").onclick = function (event) {
-      var editId = event.target.getAttribute && event.target.getAttribute("data-edit");
-      var deleteId = event.target.getAttribute && event.target.getAttribute("data-delete");
-      if (editId) return void editItem(editId);
-      if (deleteId) return void deleteItem(deleteId);
-      var node = event.target;
-      while (node && node !== this && !(node.getAttribute && node.getAttribute("data-id"))) node = node.parentNode;
-      if (!node || node === this || !node.getAttribute || !node.getAttribute("data-id")) return;
+      var board = $("board");
+      board.onclick = function (event) {
+      if (closest(event.target, ".simple-attachments", board)) return;
+      var image = closest(event.target, ".simple-rich img", board);
+      if (image) { event.preventDefault(); return void viewImage(image); }
+      if (closest(event.target, "a[href]", board)) return;
+      var action = closest(event.target, "[data-edit],[data-delete]", board);
+      if (action) return action.hasAttribute("data-edit") ?
+        void editItem(action.getAttribute("data-edit")) : void deleteItem(action.getAttribute("data-delete"));
+      var node = closest(event.target, ".item[data-id]", board);
+      if (!node) return;
       // 已过期的行没有 clickable，点了也不该弹「申请管理员」——先说过期
       if (node.className && node.className.indexOf("expired") >= 0) return void message("已过期的作业不能修改", true);
       if (!manage) {
@@ -762,8 +1259,16 @@
         });
         return;
       }
+      var last = board.querySelector(".item.selected");
+      if (last && last !== node) last.classList.remove("selected");
       selectedId = selectedId === node.getAttribute("data-id") ? null : node.getAttribute("data-id");
-      renderBoard(rows, { canManage: manage, selectedId: selectedId });
+      node.classList.toggle("selected", !!selectedId);
+      };
+      board.onkeydown = function (event) {
+        if (event.target.classList.contains("item") && (event.key === "Enter" || event.key === " ")) {
+          event.preventDefault();
+          event.target.click();
+        }
       };
     }
 
@@ -793,7 +1298,7 @@
       ".annitem.clickable{cursor:pointer}",
       ".annitem.clickable:active{filter:brightness(.97)}",
       ".annitem .anntext{font-size:14px;line-height:1.7;color:#171d1e}",
-      ".annitem .anntext img{max-width:min(320px,100%)}",
+      ".annitem .anntext img{max-width:100%;max-height:320px;object-fit:contain}",
       ".annmeta{margin-top:6px;font-size:12px;color:#3f484a;display:flex;flex-wrap:wrap;gap:6px;align-items:center}",
       ".anntag{display:inline-flex;padding:1px 8px;border:1px solid #bfc8cb;border-radius:999px;font-size:12px}",
       ".anntag.pin{color:#006877;border-color:#006877}",
@@ -805,7 +1310,7 @@
       ".annitem.lv-MODERATE{border-left:3px solid #e6b800}",
       ".annrow{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:0 0 10px}",
       ".annrow > label{display:inline-flex;align-items:center;gap:6px;font-size:14px;color:#3f484a}",
-      ".anncontent{min-height:90px;padding:10px 12px;border:1px solid #6f7a7d;border-radius:10px;background:#fff;font-size:14px;line-height:1.6;overflow-wrap:anywhere}",
+      ".anndlg{flex:1 0 auto;display:flex;flex-direction:column}",
       ".anndlg .field{display:block;margin:0 0 10px}",
       ".anndlg .field > span{display:block;font-size:13px;color:#3f484a;margin-bottom:4px}",
       ".anndlg select,.anndlg input[type=date]{min-height:38px;padding:6px 10px;border:1px solid #6f7a7d;border-radius:10px;background:#fff;font:inherit;font-size:14px}",
@@ -868,21 +1373,19 @@
     }
     bar.hidden = false;
     list.innerHTML = announcements.map(function (item) {
-      var content = item.content_html
-        ? item.content_html
-        : escapeHtml(item.content || "").replace(/\n/g, "<br>");
+      var content = contents.richHtml(item);
+      var level = Object.prototype.hasOwnProperty.call(IMPORTANCE_LABELS, item.importance) ? item.importance : "NORMAL";
       var tags = [];
       if (item.pinned) tags.push('<span class="anntag pin">置顶</span>');
-      tags.push('<span class="anntag lv-' + item.importance + '">' +
-        escapeHtml(IMPORTANCE_LABELS[item.importance] || item.importance) + "</span>");
+      tags.push('<span class="anntag lv-' + level + '">' + IMPORTANCE_LABELS[level] + "</span>");
       if (item.internal) tags.push('<span class="anntag internal">内部</span>');
       if (!item.admin_only_edit) tags.push('<span class="anntag">仅发布者可改</span>');
       var expiry = item.never_expires ? "长期有效"
         : item.expires_on ? "截止 " + String(item.expires_on).replace(/-/g, "/") : "";
       var author = item.author_role ? roleLabel(item.author_role) + "发布" : "";
-      return '<div class="annitem lv-' + item.importance + (item.pinned ? " pinned" : "") +
-        (item.can_edit ? " clickable" : "") + '" data-ann-id="' + item.id + '">' +
-        '<div class="anntext">' + content + "</div>" +
+      return '<div class="annitem lv-' + level + (item.pinned ? " pinned" : "") +
+        (item.can_edit ? " clickable" : "") + '" data-ann-id="' + escapeHtml(item.id) + '" tabindex="0">' +
+        '<div class="anntext simple-rich">' + content + "</div>" +
         '<div class="annmeta">' + tags.join("") +
         (expiry ? "<span>" + escapeHtml(expiry) + "</span>" : "") +
         (author ? "<span>· " + escapeHtml(author) + "</span>" : "") +
@@ -925,16 +1428,18 @@
       '<label class="switchitem"><input type="checkbox" class="sw" id="ann-never"' + (editing && editing.never_expires ? " checked" : "") + ' /><span>永不过期</span></label>' +
       "</div>" +
       '<div class="anndateslot" id="ann-dateslot"><label class="field"><span>截止日期</span><input type="date" id="ann-expiry" value="' +
-      (editing && editing.expires_on ? String(editing.expires_on).slice(0, 10) : "") + '" /></label></div>' +
-      '<label class="field"><span>内容（支持粘贴带格式的文本）</span>' +
-      '<div class="anncontent" id="ann-content" contenteditable="true"></div></label>' +
-      "</div>";
+      (editing && editing.expires_on ? escapeHtml(String(editing.expires_on).slice(0, 10)) : "") + '" /></label></div>' +
+      contents.editorMarkup("ann-content") + '</div><p id="ann-message" class="status simple-notice" role="status" hidden></p>';
 
+    var saving = false;
+    var insertingImage = false;
+    var rich;
     var actions = [{ label: "取消" }];
     if (editing) {
       actions.push({
         label: "删除",
         onClick: function (close) {
+          if (saving || insertingImage) return;
           close();
           dialog({
             title: "删除这条公告？",
@@ -959,23 +1464,22 @@
     actions.push({
       label: "保存",
       primary: true,
-      onClick: function (close) {
-        var editor = document.getElementById("ann-content");
-        var html = (editor.innerHTML || "").trim();
-        var plain = (editor.textContent || "").trim();
-        if (!html && !plain) return void message("公告内容不能为空", true);
+      onClick: function (close, button) {
+        if (saving || insertingImage) return;
+        var value = rich.read();
+        if (!value) return report("公告内容不能为空。", true);
 
         var never = document.getElementById("ann-never").checked;
         var expiry = document.getElementById("ann-expiry").value;
-        if (!never && !expiry) return void message("请填写截止日期，或勾选「永不过期」", true);
+        if (!never && !/^\d{4}-\d{2}-\d{2}$/.test(expiry)) return report("请填写截止日期，或勾选「永不过期」。", true);
 
         var adminFlag = document.getElementById("ann-admin-edit");
         var payload = {
-          p_content: plain,
-          p_content_html: html || null,
+          p_content: value.text,
+          p_content_html: value.html,
           p_importance: document.getElementById("ann-importance").value,
           p_pinned: document.getElementById("ann-pinned").checked,
-          p_admin_only_edit: adminFlag ? adminFlag.checked : true,
+          p_admin_only_edit: adminFlag ? adminFlag.checked : !editing || editing.admin_only_edit,
           p_internal: document.getElementById("ann-internal").checked,
           p_never_expires: never,
           p_expires_on: never ? null : expiry
@@ -983,24 +1487,31 @@
         var rpc = editing ? "rpc/update_announcement" : "rpc/create_announcement";
         if (editing) payload.p_id = Number(editing.id);
 
+        saving = button.disabled = true;
+        report("正在保存…", false);
         api(rpc, { method: "POST", body: payload })
           .then(function () {
+            saving = false;
             close();
             message(editing ? "公告已更新" : "公告已发布", false);
             loadAnnouncements();
           })
-          .catch(function (error) { message("保存失败：" + error.message, true); });
+          .catch(function (error) {
+            saving = button.disabled = false;
+            report("保存失败：" + error.message, true);
+          });
       }
     });
 
-    dialog({ title: editing ? "修改公告" : "新建公告", body: body, actions: actions });
-
-    var editor = document.getElementById("ann-content");
-    if (editor) {
-      editor.innerHTML = editing
-        ? (editing.content_html || escapeHtml(editing.content || "").replace(/\n/g, "<br>"))
-        : "";
-    }
+    dialog({ title: editing ? "修改公告" : "新建公告", wide: true, body: body, actions: actions,
+      canClose: function () { return !saving && !insertingImage; } });
+    var root = closest($("ann-content"), ".dialog");
+    var saveButton = root.querySelector(".dialogactions .primary");
+    function report(text, error) { notice(root.querySelector("#ann-message"), text, error); }
+    rich = contents.bindEditor(root, editing, report, function (value) {
+      insertingImage = value;
+      saveButton.disabled = value || saving;
+    });
     // 勾了「永不过期」就把截止日期平滑收起（不是简单地 disabled/隐藏）
     var neverBox = document.getElementById("ann-never");
     var dateSlot = document.getElementById("ann-dateslot");
@@ -1024,9 +1535,7 @@
    * 注意「仅发布者可改」只限制编辑，不影响可见性。
    */
   function viewAnnouncement(item) {
-    var content = item.content_html
-      ? item.content_html
-      : escapeHtml(item.content || "").replace(/\n/g, "<br>");
+    var content = contents.richHtml(item);
     var tags = [];
     if (item.pinned) tags.push("置顶");
     tags.push(IMPORTANCE_LABELS[item.importance] || item.importance);
@@ -1038,16 +1547,23 @@
 
     dialog({
       title: "公告",
-      body: '<div class="anntext">' + content + "</div>" +
+      body: '<div class="anntext simple-rich" id="ann-view-content">' + content + "</div>" +
         '<p class="annmeta" style="margin-top:10px">' + escapeHtml(tags.join(" · ")) + "</p>",
       actions: [{ label: "关闭", primary: true }]
     });
+    $("ann-view-content").onclick = function (event) {
+      var image = closest(event.target, "img", this);
+      if (image) { event.preventDefault(); viewImage(image); }
+    };
   }
 
   function bindAnnouncementBar() {
     var bar = ensureAnnouncementBar();
     bar.onclick = function (event) {
-      var row = event.target.closest ? event.target.closest("[data-ann-id]") : null;
+      var image = closest(event.target, ".anntext img", bar);
+      if (image) { event.preventDefault(); return void viewImage(image); }
+      if (closest(event.target, "a[href]", bar)) return;
+      var row = closest(event.target, "[data-ann-id]", bar);
       if (!row) return;
       var id = row.getAttribute("data-ann-id");
       var item = null;
@@ -1059,6 +1575,12 @@
       if (item.can_edit && canEdit()) openAnnouncementDialog(item.id);
       else viewAnnouncement(item);
     };
+    bar.onkeydown = function (event) {
+      if (event.target.hasAttribute("data-ann-id") && (event.key === "Enter" || event.key === " ")) {
+        event.preventDefault();
+        event.target.click();
+      }
+    };
   }
 
   function pageIndex() {
@@ -1066,31 +1588,11 @@
     if (!session()) {
       var banner = document.createElement("div");
       banner.className = "banner";
+      banner.id = "login-banner";
       banner.innerHTML = "<span>还没有登录：登录后可以用时光机查看以前的作业，也才能发布或修改（仅限未过期的作业）。</span>" +
         '<a class="pill primary" href="' + pageUrl("login") + '">登录 / 注册</a>';
-      document.body.insertBefore(banner, $("board"));
-    } else {
-      $("account-label").innerHTML = "个人中心";
-      $("account-button").setAttribute("href", "#");
-      $("account-button").onclick = function (event) {
-        event.preventDefault();
-        dialog({
-          title: "个人中心",
-          body: "<p>当前身份：<b>" + roleLabel(profile ? profile.role : "user") + "</b><br>" +
-            escapeHtml((session() || {}).email || "") + "</p>",
-          actions: [
-            {
-              label: "退出登录",
-              onClick: function (close) {
-                close();
-                try { window.localStorage.removeItem(STORAGE_KEY); } catch (error) {}
-                location.href = pageUrl("login");
-              }
-            },
-            { label: "关闭", primary: true }
-          ]
-        });
-      };
+      var status = $("status");
+      status.parentNode.insertBefore(banner, status);
     }
     bindAccount();
     fab(exportJson);
@@ -1098,24 +1600,16 @@
     bindAnnouncementBar();
     loadAnnouncements();
 
-    api("publish_batches?select=published_on&order=published_on.desc&limit=400")
-      .then(function (batches) {
-        var dates = batches.map(function (row) { return row.published_on; });
-        if (!dates.length) return void message("还没有发布过作业。");
-        var today = todayString();
-        currentDate = dates.indexOf(today) >= 0 ? today : dates[0];
-        loadDay(currentDate);
-      })
-      .catch(function (error) { message("读取发布记录失败：" + error.message, true); });
+    loadLatest();
 
     window.setInterval(function () {
       refreshProfile().then(function () {
-        if (profile && profile.banned) return void (location.href = pageUrl("ban"));
+        if (profile && profile.banned) return void location.replace("../ban");
         var next = canEdit();
         if (next !== manage) {
           manage = next;
           if (!manage) selectedId = null;
-          renderBoard(rows, { canManage: manage, selectedId: selectedId });
+          paintBoard();
           message(manage ? "权限已更新" : "你的修改权限已被撤销", !manage);
         }
       });
@@ -1125,9 +1619,10 @@
   /* ------------------------------------------------------ 页面：时光机 */
 
   function pageTimemachine() {
-    topbar({ title: (config.siteName || "作业") + " · 时光机", datePicker: true, hideStatus: true, back: "./" });
-    if (!session()) return void (location.href = pageUrl("login"));
+    topbar({ title: (config.siteName || "作业") + " · 时光机", datePicker: true, back: "./", hideStatus: true });
+    if (!session()) return void location.replace(pageUrl("login?next=timemachine"));
 
+    boardHistory = true;
     var picker = $("date-picker");
     bindAccount();
     bindBoard();
@@ -1159,21 +1654,12 @@
     }
 
     picker.onchange = function () {
-      if (!picker.value) return;
-      message("正在加载…");
-      api("homeworks?select=id,subject,content,content_html,tags,due_date,expired,sort_order&published_on=eq." + picker.value + "&order=subject.asc,sort_order.asc")
-        .then(function (data) {
-          rows = data;
-          currentDate = picker.value;
-          selectedId = null;
-          // 时光机也能改未过期的作业：权限只看角色，过不过期逐条判定
-          manage = canEdit();
-          var editableCount = rows.filter(function (row) { return !isRowExpired(row); }).length;
-          message(formatDate(picker.value) + " · 共 " + rows.length + " 条作业" +
-            (manage ? (editableCount ? " · " + editableCount + " 条未过期可修改" : " · 这一天的作业都已过期") : ""));
-          renderBoard(rows, { canManage: manage, selectedId: selectedId, emptyText: "这一天没有作业" });
-        })
-        .catch(function (error) { message("加载失败：" + error.message, true); });
+      var date = picker.value;
+      if (window.hsHolidays) window.hsHolidays.setBoardDate(date);
+      loadDay(date);
+      if (!date) {
+        return void message("请选择一个日期");
+      }
     };
   }
 
@@ -1182,6 +1668,8 @@
   function pageLogin() {
     topbar({ title: config.siteName || "作业", hideAccount: true, backLink: "./", backLabel: "返回" });
     var mode = "login";
+    var next = new URLSearchParams(location.search).get("next");
+    var destination = next === "timemachine" || next === "publish" ? pageUrl(next) : "./";
     var card = document.createElement("div");
     card.className = "card";
     // 切换器放最上面（原来排在输入框之后，看起来像跑到底部去了）；
@@ -1189,51 +1677,65 @@
     card.innerHTML = "<h2>登录 / 注册</h2>" +
       '<div class="tabs"><button class="pill primary" id="tab-login">登录</button>' +
       '<button class="pill" id="tab-register">注册</button></div>' +
-      '<p class="status" id="status">登录后可以用时光机，也才能发布或修改作业（仅限未过期的作业）。</p>' +
-      '<label class="field"><span>邮箱</span><input id="email" type="email" /></label>' +
-      '<label class="field"><span>密码（至少 8 位）</span><input id="password" type="password" /></label>' +
-      '<label class="field" id="confirm-row" style="display:none"><span>确认密码</span><input id="confirm" type="password" /></label>' +
-      '<div class="actions-block"><button class="pill primary" id="submit">登录</button></div>';
+      '<p class="status" id="status" role="status" hidden></p><form id="login-form">' +
+      '<label class="field"><span>邮箱</span><input id="email" type="email" autocomplete="email" required /></label>' +
+      '<label class="field"><span>密码</span><input id="password" type="password" autocomplete="current-password" required /></label>' +
+      '<label class="field" id="confirm-row" hidden><span>确认密码</span><input id="confirm" type="password" autocomplete="new-password" /></label>' +
+      '<div class="actions-block"><button type="submit" class="pill primary" id="submit">登录</button></div></form>' +
+      '<button type="button" class="pill text" id="resend-signup" hidden>重发验证邮件</button>';
     document.body.appendChild(card);
 
-    if (session()) return void refreshProfile().then(function () { location.href = "./"; });
+    if (session()) return void location.replace(destination);
 
     function setMode(next) {
       mode = next;
       var registering = next === "register";
-      $("confirm-row").style.display = registering ? "block" : "none";
-      $("submit").innerHTML = registering ? "注册并发送验证邮件" : "登录";
+      $("confirm-row").hidden = !registering;
+      $("password").setAttribute("autocomplete", registering ? "new-password" : "current-password");
+      $("submit").textContent = registering ? "注册并发送验证邮件" : "登录";
       $("tab-login").className = "pill" + (registering ? "" : " primary");
       $("tab-register").className = "pill" + (registering ? " primary" : "");
     }
     $("tab-login").onclick = function () { setMode("login"); };
     $("tab-register").onclick = function () { setMode("register"); };
-    $("submit").onclick = function () {
-      var email = $("email").value.replace(/^\s+|\s+$/g, "");
+    $("login-form").onsubmit = function (event) {
+      event.preventDefault();
+      var email = $("email").value.trim();
       var password = $("password").value;
-      if (!email || !password) return void message("请填写邮箱和密码", true);
-      if (mode === "register") {
+      var registering = mode === "register";
+      if (registering) {
         if (password.length < 8) return void message("密码至少 8 位", true);
         if (password !== $("confirm").value) return void message("两次输入的密码不一致", true);
-        message("正在提交…");
-        signUp(email, password)
-          .then(function () { message("注册成功，验证邮件已发送，请到邮箱点开链接完成验证。"); })
-          .catch(function (error) { message("注册失败：" + error.message, true); });
-        return;
       }
-      message("正在登录…");
-      login(email, password)
-        .then(function () {
-          if (profile && profile.banned) return void (location.href = pageUrl("ban"));
-          location.href = "./";
-        })
-        .catch(function (error) {
-          if (String(error.message).toLowerCase().indexOf("confirm") >= 0) {
-            dialog({ title: "邮箱还没有验证", body: "<p>请先到邮箱点开验证链接，再回来登录。</p>", actions: [{ label: "好", primary: true }] });
-            return;
-          }
-          message("登录失败：" + error.message, true);
+      message(registering ? "正在提交…" : "正在登录…");
+      $("status").hidden = false;
+      withButton($("submit"), function () {
+        if (registering) return authRequest("signup", "POST", { email: email, password: password }, null, emailLink("auth.html"))
+          .then(function (data) {
+            if (data && data.access_token) {
+              saveSession(data);
+              location.replace(destination);
+            } else {
+              message("验证邮件已发送，请打开邮箱里的链接。");
+              $("resend-signup").hidden = false;
+            }
+          });
+        return login(email, password).then(function () {
+          location.replace(profile && profile.banned ? "../ban" : destination);
         });
+      }, function (error) {
+        if (!registering && (error.code === "email_not_confirmed" || /not confirmed/i.test(error.message))) {
+          $("resend-signup").hidden = false;
+          return message("请先验证邮箱里的链接，再回来登录。", true);
+        }
+        message((registering ? "注册" : "登录") + "失败：" + error.message, true);
+      });
+    };
+    $("resend-signup").onclick = function () {
+      if (!$("email").checkValidity()) return message("请输入正确的邮箱地址。", true);
+      withButton(this, function () {
+        return resendSignup($("email").value.trim()).then(function () { message("验证邮件已重发，请查收。"); });
+      }, function (error) { message("发送失败：" + error.message, true); });
     };
   }
 
@@ -1243,215 +1745,258 @@
     topbar({ title: "发布作业", back: "./" });
     var card = document.createElement("div");
     card.className = "card";
-    card.innerHTML = '<p class="status" id="status">正在检查权限…</p><div id="form" style="display:none">' +
+    card.innerHTML = '<p class="status" id="status" role="status">正在检查权限…</p><form id="form" hidden>' +
       '<label class="field"><span>归属日期（只能是今天）</span><input id="date" readonly /></label>' +
-      '<label class="field"><span>或直接粘贴 JSON</span><textarea id="json"></textarea></label>' +
+      '<label class="field"><span>粘贴 JSON</span><textarea id="json" required></textarea></label>' +
       '<label class="field"><span>或选择 JSON 文件</span><input id="file" type="file" accept="application/json,.json" /></label>' +
-      '<div class="dialogactions"><button class="pill primary" id="submit">发布到这一天</button></div></div>';
+      '<p class="status" id="publish-preview" role="status" hidden></p>' +
+      '<div class="dialogactions"><button type="submit" class="pill primary" id="submit">发布到这一天</button></div></form>';
     document.body.appendChild(card);
     $("date").value = todayString();
 
-    if (!session()) return void (location.href = pageUrl("404"));
-    refreshProfile().then(function () {
-      if (!isPublisher()) return void (location.href = pageUrl("404"));
-      message("在桌面端 StickyHomeworks2 里用「保存作业 → JSON」导出，然后在下面导入。同一天重复发布会覆盖当天记录。");
-      $("form").style.display = "block";
-    });
+    if (!session()) return void location.replace(pageUrl("login?next=publish"));
+    if (!isPublisher()) return void location.replace("../404");
+    message("同一天重复发布会覆盖当天记录。");
+    $("form").hidden = false;
+
+    function parse() {
+      var payload = JSON.parse($("json").value);
+      if (!payload || !Array.isArray(payload.subjects) || payload.subjects.some(function (group) {
+        return !group || !Array.isArray(group.homeworks) || group.homeworks.some(function (row) { return !row || typeof row !== "object"; });
+      })) throw new Error("JSON 必须包含科目及对应的作业数组。");
+      return payload;
+    }
+
+    function preview() {
+      var output = $("publish-preview");
+      if (!$("json").value.trim()) return notice(output, "", false);
+      try {
+        var total = 0;
+        var lines = parse().subjects.map(function (group) {
+          total += group.homeworks.length;
+          return (group.subject || "其它") + "：" + group.homeworks.length + " 条";
+        });
+        notice(output, "共 " + total + " 条作业 / " + lines.length + " 个科目" +
+          (lines.length ? "：" + lines.join("、") : ""), false);
+      } catch (error) { notice(output, "JSON 无法导入：" + error.message, true); }
+    }
 
     $("file").onchange = function () {
       var file = this.files && this.files[0];
       if (!file) return;
       var reader = new FileReader();
-      reader.onload = function () { $("json").value = String(reader.result || ""); };
+      reader.onload = function () { $("json").value = String(reader.result || ""); preview(); };
+      reader.onerror = function () { message("读取 JSON 文件失败。", true); };
       reader.readAsText(file, "utf-8");
     };
-    $("submit").onclick = function () {
+    $("json").oninput = preview;
+    $("form").onsubmit = function (event) {
+      event.preventDefault();
+      var submit = $("submit");
+      if (submit.disabled || !isPublisher()) return;
       var payload;
       try {
-        payload = JSON.parse($("json").value);
+        payload = parse();
+        payload.subjects.forEach(function (group) {
+          group.homeworks.forEach(function (row) {
+            if (row.contentHtml) row.contentHtml = contents.sanitizeHtml(row.contentHtml) || null;
+          });
+        });
       } catch (error) {
         return void message("JSON 解析失败：" + error.message, true);
       }
+      var date = $("date").value;
+      submit.disabled = true;
       message("正在发布…");
-      api("rpc/publish_homeworks", { method: "POST", body: { p_payload: payload, p_published_on: $("date").value } })
+      api("rpc/publish_homeworks", { method: "POST", body: { p_payload: payload, p_published_on: date } })
         .then(function (data) {
-          message("发布成功：" + $("date").value + " 共 " + (data.homeworkCount || 0) + " 条作业 / " +
-            (data.subjectCount || 0) + " 个科目");
+          var pruned = data.pruned || {};
+          return contents.purgeImages((data.imagePurgeDates || []).concat(pruned.removedDates || [])).then(function (cleaned) {
+            message("发布成功：" + date + " 共 " + (data.homeworkCount || 0) + " 条作业 / " +
+              (data.subjectCount || 0) + " 个科目（批号 " + data.batchId + "）。" +
+              (pruned.removedDays ? " 已删除最旧的 " + pruned.removedDays + " 天记录。" : "") +
+              (cleaned ? " 同时清理了 " + cleaned + " 张过期图片。" : "") +
+              (data.imageUsage ? " 图片占用 " + Math.round((data.imageUsage.totalBytes || 0) / 1048576) + " MB / 900 MB。" : ""));
+          });
         })
-        .catch(function (error) { message("发布失败：" + error.message, true); });
+        .catch(function (error) { message("发布失败：" + error.message, true); }).then(function () { submit.disabled = false; });
     };
   }
 
   /* ---------------------------------------------------- 页面：安全中心 */
 
   function pageSecurity() {
-    // 顶栏只留「返回看板」：不显示网站状态、不显示个人中心、也不用时光机那套「回到今天」
     topbar({ title: "安全中心", hideStatus: true, hideAccount: true, backLink: "./", backLabel: "返回看板" });
-    if (!session()) return void (location.href = pageUrl("login"));
+    var current = session();
+    if (!current) return void location.replace(pageUrl("login"));
 
-    /* —— 卡片 1：更改邮箱 —— */
     var emailCard = document.createElement("div");
     emailCard.className = "card";
     emailCard.innerHTML = "<h2>更改邮箱</h2>" +
-      '<p class="status" id="status">当前账号：' + escapeHtml((session() || {}).email || "") + "</p>" +
-      '<label class="field"><span>当前邮箱（旧）</span><input id="old-email" readonly /></label>' +
-      '<label class="field"><span>新邮箱</span><input id="new-email" type="email" /></label>' +
-      '<div class="dialogactions"><button class="pill primary" id="do-email">发送验证邮件到新邮箱</button></div>' +
+      '<p class="status" id="email-status" role="status" hidden></p>' +
+      '<label class="field"><span>当前邮箱</span><input readonly value="' + escapeHtml(current.email) + '" /></label>' +
+      '<div class="dialogactions"><button class="pill primary" id="verify-old-email">向当前邮箱发送验证码</button></div>' +
+      codeStep("email", "验证当前邮箱") +
+      '<div id="email-new" hidden><label class="field"><span>新邮箱</span><input id="new-email" type="email" autocomplete="off" required /></label>' +
+      '<div class="dialogactions"><button class="pill primary" id="do-email">发送验证邮件到新邮箱</button>' +
+      '<button class="pill text" id="resend-email" hidden>重发验证邮件</button></div></div>' +
       '<div class="dialogactions"><button class="pill text" id="appeal">旧邮箱不可用，去申诉</button></div>';
     document.body.appendChild(emailCard);
-    $("old-email").value = (session() || {}).email || "";
 
-    /* —— 卡片 2：更改密码 —— */
     var passwordCard = document.createElement("div");
     passwordCard.className = "card";
     passwordCard.innerHTML = "<h2>更改密码</h2>" +
-      '<p class="hint">需要邮箱验证：提交后系统会向你的当前邮箱发送验证邮件，点开链接后即可设置新密码。</p>' +
-      '<label class="field"><span>新密码（至少 8 位）</span><input id="new-password" type="password" /></label>' +
-      '<label class="field"><span>确认新密码</span><input id="confirm-password" type="password" /></label>' +
-      '<div class="dialogactions"><button class="pill primary" id="do-password">发送验证邮件到当前邮箱</button></div>';
+      '<p class="status" id="password-status" role="status" hidden></p>' +
+      '<label class="field"><span>新密码（至少 8 位）</span><input id="new-password" type="password" autocomplete="new-password" /></label>' +
+      '<label class="field"><span>确认新密码</span><input id="confirm-password" type="password" autocomplete="new-password" /></label>' +
+      '<div class="dialogactions"><button class="pill primary" id="do-password">向当前邮箱发送验证码</button></div>' +
+      codeStep("password", "验证并设置新密码");
     document.body.appendChild(passwordCard);
 
-    /* —— 卡片 3：注销账号 —— */
     var PHRASE = "我确认注销账号，并允许服务器将我的账号数据继续存放60天";
     var block = document.createElement("div");
     block.className = "card";
     block.innerHTML = "<h2>注销账号</h2>" +
-      '<p class="status" id="deletion-status">注销不可逆。提交后你会从所有设备退出登录，账号将在 3 天后进入已注销状态。</p>' +
-      '<div id="deletion-send"><div class="dialogactions"><button class="pill primary" id="ask-deletion">申请注销，先验证邮箱</button></div></div>' +
-      '<div id="deletion-code-box" style="display:none"><label class="field"><span>邮箱验证码</span><input id="deletion-code" inputmode="numeric" /></label>' +
-      '<div class="dialogactions"><button class="pill primary" id="do-deletion-code">验证并继续</button></div></div>' +
-      '<div id="deletion-confirm" style="display:none"><p>邮箱已验证。请把下面这句话<strong>原样输入</strong>（含标点）：</p>' +
+      '<p>提交后你会从所有设备退出登录，账号将在 3 天后进入已注销状态。</p>' +
+      '<p class="status" id="deletion-status" role="status" hidden></p>' +
+      '<div class="dialogactions"><button class="pill primary" id="ask-deletion">申请注销，先验证邮箱</button></div>' +
+      codeStep("deletion", "验证并继续") +
+      '<div id="deletion-confirm" hidden><p>邮箱已验证。请把下面这句话原样输入：</p>' +
       '<p class="status" id="deletion-phrase">' + PHRASE + "</p>" +
       '<label class="field"><span>在此输入上面那句话</span><input id="deletion-input" /></label>' +
-      '<div class="dialogactions"><button class="pill primary" id="do-deletion">确认注销</button>' +
-      '<button class="pill text" id="undo-deletion">我改主意了，取消</button></div></div>';
+      '<div class="dialogactions"><button class="pill text" id="undo-deletion">取消</button>' +
+      '<button class="pill primary" id="do-deletion">确认注销</button></div></div>';
     document.body.appendChild(block);
 
-    function deletionStatus(text, isError) {
-      var el = $("deletion-status");
-      if (!el) return;
-      el.className = isError ? "status error" : "status";
-      el.innerHTML = escapeHtml(text);
+    function codeStep(id, label) {
+      return '<div id="' + id + '-code-box" hidden><label class="field"><span>邮箱验证码</span><input id="' + id +
+        '-code" inputmode="numeric" autocomplete="one-time-code" /></label><div class="dialogactions"><button class="pill primary" id="' +
+        id + '-code-submit">' + label + "</button></div></div>";
+    }
+    function show(step, text, isError) {
+      notice($(step + "-status"), text, isError);
+    }
+    function sendCode(button, step) {
+      show(step, "正在发送验证码…");
+      return withButton(button, function () {
+        return authRequest("recover", "POST", { email: current.email }).then(function () {
+          $(step + "-code-box").hidden = false;
+          $(step + "-code").value = "";
+          $(step + "-code").focus();
+          show(step, "验证码已发送到 " + current.email + "。");
+        });
+      }, function (error) { show(step, "发送失败：" + error.message, true); });
+    }
+    function verifyCode(button, step, then) {
+      var token = $(step + "-code").value.trim();
+      if (!/^\d{6,8}$/.test(token)) return show(step, "请输入邮件里的数字验证码。", true);
+      show(step, "正在验证…");
+      return withButton(button, function () {
+        return authRequest("verify", "POST", { type: "recovery", email: current.email, token: token }).then(function (data) {
+          if (!data || !data.access_token || !data.user || data.user.id !== current.userId) {
+            throw new Error("验证码未返回当前账号的有效会话。");
+          }
+          saveSession(data);
+          $(step + "-code-box").hidden = true;
+          $(step + "-code").value = "";
+          return then(data.access_token);
+        });
+      }, function (error) { show(step, "操作失败：" + error.message, true); });
     }
 
-    $("ask-deletion").onclick = function () {
-      var current = session();
-      if (!current) return void (location.href = pageUrl("login"));
-      deletionStatus("正在发送验证邮件…", false);
-      // 验证邮件只做验证：走 recovery 验证码（reauthenticate 的 nonce 校验不稳定）
-      fetch(config.supabaseUrl + "/auth/v1/recover", {
-        method: "POST",
-        headers: { apikey: config.supabaseKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ email: current.email })
-      }).then(function (response) {
-        return response.text().then(function (text) {
-          if (!response.ok) throw new Error(readError(text, response.status));
-          document.getElementById("deletion-code-box").style.display = "block";
-          deletionStatus("验证邮件已发送到 " + current.email + "：请把邮件里的数字验证码填到下面。", false);
+    var verifiedEmail = false;
+    var pendingEmail = "";
+    $("verify-old-email").onclick = function () { sendCode(this, "email"); };
+    $("email-code-submit").onclick = function () {
+      verifyCode(this, "email", function () {
+        verifiedEmail = true;
+        $("verify-old-email").hidden = true;
+        $("email-new").hidden = false;
+        $("new-email").focus();
+        show("email", "当前邮箱已验证，请填写新邮箱。");
+      });
+    };
+    function changeEmail(button, address) {
+      if (!verifiedEmail || !address) return;
+      if (address.toLowerCase() === current.email.toLowerCase()) return show("email", "新邮箱和当前邮箱相同。", true);
+      show("email", "正在发送验证邮件…");
+      withButton(button, function () {
+        return accessSession().then(function (active) {
+          if (!active || active.userId !== current.userId) throw new Error("请重新登录。");
+          return authRequest("user", "PUT", { email: address }, active.accessToken, emailLink("auth.html"));
+        }).then(function () {
+          pendingEmail = address;
+          $("resend-email").hidden = false;
+          show("email", "确认邮件已发送到 " + address + "。请按邮件提示完成验证。");
         });
-      }).catch(function (error) { deletionStatus("发送失败：" + error.message, true); });
-    };
-
-    $("do-deletion-code").onclick = function () {
-      var token = ($("deletion-code").value || "").replace(/^\s+|\s+$/g, "");
-      if (!/^\d{6,8}$/.test(token)) return void deletionStatus("请输入邮件里的数字验证码。", true);
-      deletionStatus("正在校验…", false);
-      fetch(config.supabaseUrl + "/auth/v1/verify", {
-        method: "POST",
-        headers: { apikey: config.supabaseKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ type: "recovery", email: (session() || {}).email || "", token: token })
-      }).then(function (response) {
-        return response.text().then(function (text) {
-          if (!response.ok) throw new Error(readError(text, response.status));
-          $("deletion-code-box").style.display = "none";
-          $("deletion-send").style.display = "none";
-          $("deletion-confirm").style.display = "block";
-          deletionStatus("邮箱已验证，请按下面的提示输入确认短语。", false);
-        });
-      }).catch(function (error) { deletionStatus("验证码不正确或已过期：" + error.message, true); });
-    };
-
-    $("do-deletion").onclick = function () {
-      if ($("deletion-input").value.replace(/^\s+|\s+$/g, "") !== PHRASE) {
-        return void deletionStatus("输入的内容与确认短语不一致，请原样输入（注意标点）。", true);
-      }
-      deletionStatus("正在提交注销申请…", false);
-      var mine = session();
-      var accessToken = mine ? mine.accessToken : "";
-      var myEmail = mine ? mine.email : "";
-
-      api("rpc/request_account_deletion", { method: "POST", body: {} })
-        .then(function () {
-          // 申请已记录 → 发通知邮件（Magic link，含"取消注销"）
-          var redirect = location.href.replace(/[^/]*$/, "security.html?deletion=cancelled");
-          return fetch(config.supabaseUrl + "/auth/v1/otp?redirect_to=" + encodeURIComponent(redirect), {
-            method: "POST",
-            headers: { apikey: config.supabaseKey, "Content-Type": "application/json" },
-            body: JSON.stringify({ email: myEmail, create_user: false })
-          });
-        })
-        .catch(function () { /* 通知邮件失败不影响注销 */ })
-        .then(function () {
-          // 提交后即在所有地方退出登录
-          return fetch(config.supabaseUrl + "/auth/v1/logout?scope=global", {
-            method: "POST",
-            headers: { apikey: config.supabaseKey, Authorization: "Bearer " + accessToken, "Content-Type": "application/json" }
-          }).catch(function () {});
-        })
-        .then(function () {
-          try { window.localStorage.removeItem(STORAGE_KEY); } catch (error) {}
-          location.href = "deleted.html?state=requested";
-        })
-        .catch(function (error) { deletionStatus("提交失败：" + error.message, true); });
-    };
-
-    $("undo-deletion").onclick = function () {
-      api("rpc/cancel_account_deletion", { method: "POST", body: {} })
-        .then(function () {
-          deletionStatus("已取消注销申请，账号保持正常。", false);
-          $("deletion-confirm").style.display = "none";
-          $("deletion-send").style.display = "block";
-        })
-        .catch(function (error) { deletionStatus("取消失败：" + error.message, true); });
-    };
-
-    if (String(location.search).indexOf("deletion=confirm") >= 0) {
-      $("deletion-send").style.display = "none";
-      $("deletion-confirm").style.display = "block";
-      deletionStatus("邮箱已验证，请按下面的提示输入确认短语。", false);
+      }, function (error) { show("email", "发送失败：" + error.message, true); });
     }
-
-    $("appeal").onclick = function () { appealDialog(); };
     $("do-email").onclick = function () {
-      var next = $("new-email").value.replace(/^\s+|\s+$/g, "");
-      if (!next) return void message("请填写新的邮箱地址", true);
-      message("正在发送验证邮件…");
-      fetch(config.supabaseUrl + "/auth/v1/user", {
-        method: "PUT",
-        headers: { apikey: config.supabaseKey, Authorization: "Bearer " + (session() || {}).accessToken, "Content-Type": "application/json" },
-        body: JSON.stringify({ email: next })
-      }).then(function (response) {
-        return response.text().then(function (text) {
-          if (!response.ok) throw new Error(readError(text, response.status));
-          message("已向 " + next + " 发送验证邮件，点开确认后才会生效；确认前旧邮箱仍然可用。");
-        });
-      }).catch(function (error) { message("发送失败：" + error.message, true); });
+      if (!$("new-email").checkValidity()) return show("email", "请输入有效的新邮箱地址。", true);
+      changeEmail(this, $("new-email").value.trim());
     };
+    $("resend-email").onclick = function () { changeEmail(this, pendingEmail); };
+    $("appeal").onclick = appealDialog;
+
+    var pendingPassword = "";
     $("do-password").onclick = function () {
       var next = $("new-password").value;
-      if (next.length < 8) return void message("密码至少 8 位", true);
-      if (next !== $("confirm-password").value) return void message("两次输入的密码不一致", true);
-      message("正在发送验证邮件…");
-      fetch(config.supabaseUrl + "/auth/v1/recover", {
-        method: "POST",
-        headers: { apikey: config.supabaseKey, "Content-Type": "application/json" },
-        body: JSON.stringify({ email: (session() || {}).email || "" })
-      }).then(function (response) {
-        return response.text().then(function (text) {
-          if (!response.ok) throw new Error(readError(text, response.status));
-          message("确认邮件已发送到 " + ((session() || {}).email || "你的邮箱") + "，点开链接后即可设置新密码。");
+      if (next.length < 8) return show("password", "密码至少 8 位。", true);
+      if (next !== $("confirm-password").value) return show("password", "两次输入的密码不一致。", true);
+      pendingPassword = next;
+      sendCode(this, "password");
+    };
+    $("password-code-submit").onclick = function () {
+      var password = pendingPassword;
+      if (!password) return show("password", "请先填写新密码并发送验证码。", true);
+      verifyCode(this, "password", function (access) {
+        pendingPassword = "";
+        return authRequest("user", "PUT", { password: password }, access).then(function () {
+          $("new-password").value = "";
+          $("confirm-password").value = "";
+          show("password", "密码已更新，下次请用新密码登录。");
         });
-      }).catch(function (error) { message("发送失败：" + error.message, true); });
+      });
+    };
+
+    var verifiedDeletion = false;
+    $("ask-deletion").onclick = function () { sendCode(this, "deletion"); };
+    $("deletion-code-submit").onclick = function () {
+      verifyCode(this, "deletion", function () {
+        verifiedDeletion = true;
+        $("ask-deletion").hidden = true;
+        $("deletion-confirm").hidden = false;
+        show("deletion", "邮箱已验证，请输入确认短语。");
+      });
+    };
+    $("undo-deletion").onclick = function () {
+      verifiedDeletion = false;
+      $("deletion-confirm").hidden = true;
+      $("ask-deletion").hidden = false;
+      $("deletion-input").value = "";
+      show("deletion", "已取消，账号未改动。");
+    };
+    $("do-deletion").onclick = function () {
+      if (!verifiedDeletion) return;
+      if ($("deletion-input").value.trim() !== PHRASE) return show("deletion", "确认短语不一致，请原样输入。", true);
+      show("deletion", "正在提交注销申请…");
+      var notified = false;
+      var reason = "";
+      withButton(this, function () {
+        return api("rpc/request_account_deletion", { method: "POST", body: {} }).then(function () {
+          return authRequest("otp", "POST", { email: current.email, create_user: false }, null,
+            emailLink("security.html?deletion=cancelled")).then(function () { notified = true; }).catch(function (error) {
+            reason = "&reason=" + encodeURIComponent(error.message.slice(0, 120));
+          });
+        }).then(function () {
+          return accessSession().then(function (active) {
+            if (active) return authRequest("logout?scope=global", "POST", null, active.accessToken);
+          }).catch(function () {});
+        }).then(function () {
+          forgetSession();
+          location.replace("../deleted?state=requested&notified=" + (notified ? "1" : "0") + reason);
+        });
+      }, function (error) { show("deletion", "提交失败：" + error.message, true); });
     };
   }
 
@@ -1481,48 +2026,75 @@
   }
   /* ---------------------------------------------------- 页面：验证结果 */
 
-  function pageAuth() {
+  function pageAuth(verified) {
     topbar({ title: "邮箱验证" });
-    var hash = String(location.hash || "").replace(/^#/, "");
+    bindAccount();
+    var params = new URLSearchParams(location.hash.slice(1));
     var card = document.createElement("div");
     card.className = "card";
     card.innerHTML = '<h2 id="title">邮箱验证</h2><p class="status" id="status">正在读取验证结果…</p>' +
-      '<div class="dialogactions"><a class="pill primary" href="./">进入作业看板</a></div>';
+      '<div id="resend-auth-box" hidden><label class="field"><span>注册邮箱</span><input id="resend-auth-email" type="email" required /></label>' +
+      '<button type="button" class="pill text" id="resend-auth-button">重发验证邮件</button></div>' +
+      '<div class="dialogactions"><a class="pill primary" id="auth-continue" href="login">返回登录</a></div>';
     document.body.appendChild(card);
 
-    if (hash.indexOf("error") >= 0) {
-      var code = (hash.match(/error_code=([^&]+)/) || [])[1] || "";
-      $("title").innerHTML = "验证失败";
-      message(code === "otp_expired" ? "验证链接已经过期，请回到登录页重新发送验证邮件。" : "验证链接无法使用，请重新发送验证邮件。", true);
-    } else if (hash.indexOf("access_token") >= 0 || hash.indexOf("type=") >= 0) {
-      $("title").innerHTML = "验证成功";
-      message("邮箱已验证，现在可以登录查看作业了。");
+    if (verified) {
+      $("title").textContent = "验证成功";
+      $("auth-continue").textContent = "进入作业看板";
+      $("auth-continue").href = "./";
+      message("邮箱已验证，现在可以查看作业了。");
+    } else if (params.has("error") || params.has("error_code") || params.has("access_token")) {
+      $("title").textContent = "验证失败";
+      $("resend-auth-box").hidden = false;
+      message(params.get("error_code") === "otp_expired" ? "验证链接已经过期，请重新发送验证邮件。" :
+        "无法确认邮箱验证结果，请重试或返回登录。", true);
     } else {
       message("如果你刚注册，请点开邮箱里的验证链接；已经验证过就直接登录。");
     }
+    $("resend-auth-button").onclick = function () {
+      if (!$("resend-auth-email").checkValidity()) return message("请输入注册时使用的邮箱。", true);
+      withButton(this, function () {
+        return resendSignup($("resend-auth-email").value.trim()).then(function () { message("验证邮件已重发，请查收。"); });
+      }, function (error) { message("发送失败：" + error.message, true); });
+    };
   }
 
   /* ---------------------------------------------------------------- 启动 */
+
+  function pageHolidays() {
+    topbar({ title: "节日管理", hideStatus: true, hideAccount: true, backLink: "./", backLabel: "返回看板" });
+    var management = window.hsHolidayManagement;
+    if (!session()) return void location.replace(pageUrl("login"));
+    if (!profile) return management.status("暂时无法确认你的身份。", true, function () { location.reload(); });
+    if (!isPublisher()) return management.status("只有发布者可以管理节日。", true);
+    management.mount(function () {
+      var current = session();
+      return current && current.accessToken;
+    });
+  }
 
   function render(page) {
     injectStyle();
     rememberView();
     lowBar();
+    if (window.hsHolidays) window.hsHolidays.mount();
     var pages = {
       index: pageIndex,
       timemachine: pageTimemachine,
       login: pageLogin,
       publish: pagePublish,
+      holidays: pageHolidays,
       security: pageSecurity,
       auth: pageAuth
     };
-    refreshProfile().then(function () {
+    var redirect = page === "auth" || page === "security" ? acceptEmailSession() : Promise.resolve(false);
+    redirect.then(function (verified) { return refreshProfile().then(function () { return verified; }); }).then(function (verified) {
       if (profile && profile.banned && page !== "auth") {
-        location.href = pageUrl("ban");
+        location.replace("../ban");
         return;
       }
       if (profile && profile.deleted_at && page !== "auth") {
-        location.href = "deleted.html";
+        location.replace("../deleted");
         return;
       }
       if (profile && profile.deletion_requested_at && page !== "auth") {
@@ -1537,7 +2109,8 @@
           })
           .catch(function () {});
       }
-      (pages[page] || pageIndex)();
+      (pages[page] || pageIndex)(verified);
+      setupLicenseFooter();
     });
   }
 
@@ -1551,4 +2124,5 @@
     dialog: dialog,
     message: message
   };
+
 })();

@@ -1,0 +1,13 @@
+<template data-holiday-page="minor-cold">
+  <style>
+    [data-holiday-theme="minor-cold"] { --festival-inset: 12px; --festival-security-width: 475px; }
+    .f-cold-threshold { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px; align-items: center; margin-top: 12px; padding: 13px 16px; color: var(--holiday-accent); background: var(--holiday-sheet); border: 3px double var(--holiday-rule); }
+    .f-cold-threshold [data-holiday-icon] { --festival-icon-size: 39px; align-self: start; }
+    .f-cold-list { margin: 8px; padding-inline-start: 10px; color: var(--holiday-accent); border-inline-start: 2px solid; }
+    [data-holiday-theme="minor-cold"] .security > section { border: 3px double var(--holiday-rule); }
+  </style>
+  <header class="f-cold-threshold" data-holiday-area="lead">
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div><span data-holiday-icon></span>
+  </header>
+  <footer class="f-cold-list" data-holiday-area="foot">寒从脚起，出门把围巾也带上。</footer>
+</template>

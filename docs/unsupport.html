@@ -4,7 +4,11 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>设备不支持 · 作业</title>
-    <link rel="icon" href="assets/icon.svg?v107" type="image/svg+xml" />
+    <link rel="icon" href="assets/icon.svg?v111" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/holiday-skins.css?v111" />
+    <script src="assets/config.js?v111" defer></script>
+    <script src="assets/holiday-dates.js?v111" defer></script>
+    <script src="assets/holidays.js?v111" defer></script>
     <!--
       设备不支持页：不加载 M3E、不加载 supabase、不做任何依赖检测，
       样式全部内联手写，保证任何浏览器都能打开。
@@ -63,17 +67,17 @@
     </style>
   </head>
 
-  <body>
+  <body class="holiday-static">
     <main class="card">
       <div class="warn">
         <span><svg class="icon" viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path fill="currentColor" d="M12 2 1 21h22L12 2zm1 14h-2v2h2v-2zm0-7h-2v5h2V9z"/></svg></span>
         <span id="warn-text">你的设备不能正确渲染新版页面。</span>
       </div>
       <h1>已切换到兼容模式</h1>
-      <p>下面可以打开功能与布局一致、但不需要这些特性的简版页面。</p>
+      <p>简版使用原生控件，保留作业、公告和账号等功能。</p>
       <p id="where"></p>
       <div class="actions">
-        <a class="pill" id="go-simple" href="#">去往简版</a>
+        <a class="pill" id="go-simple" href="https://homework.fucku.top/simple/">去往简版</a>
       </div>
     </main>
 
@@ -84,16 +88,17 @@
         // 否则校验失败会一律回退成看板（"去简版"就送错页了）。
         // security 是原版漏掉的：简版有 simple/security.html，但这里没登记，
         // 结果从安全中心降级会被送到看板而不是对应那一页。
-        var ALLOWED = ["index", "timemachine", "login", "publish", "security", "auth"];
+        var ALLOWED = ["index", "timemachine", "login", "publish", "security", "auth", "holidays"];
         var origin = location.origin || location.protocol + "//" + location.host;
         // 页面自身所在目录：/unsupport → /，/HomeworkShower/unsupport.html → /HomeworkShower/
         //（原来取 pathname 第一段，根域名下会拼成 /unsupport.html/）
         var base = location.pathname.replace(/[^\/]*$/, "");
-        var home = origin + base;
-var page = "";
+        var home = location.hostname === "appassets.androidplatform.net"
+          ? "https://homework.fucku.top/" : origin + base;
+        var page = "";
         var match = String(location.search).match(/[?&]page=([^&]+)/);
         if (match) {
-          page = decodeURIComponent(match[1]).replace(/^.*\//, "");
+          try { page = decodeURIComponent(match[1]).replace(/^.*\//, ""); } catch (error) {}
         }
         var valid = false;
         for (var i = 0; i < ALLOWED.length; i++) {
@@ -101,9 +106,9 @@ var page = "";
         }
         if (!valid) page = "index";
 
-        var simpleUrl = home + "simple/" + page;
+        var simpleUrl = home + "simple/" + (page === "index" ? "" : page);
         document.getElementById("go-simple").setAttribute("href", simpleUrl);
-        document.getElementById("where").innerHTML = "即将前往：" + simpleUrl;
+        document.getElementById("where").textContent = "即将前往：" + simpleUrl;
       })();
     </script>
   </body>

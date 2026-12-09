@@ -1,0 +1,14 @@
+<template data-holiday-page="minor-snow">
+  <style>
+    [data-holiday-theme="minor-snow"] { --festival-inset: min(3%, 22px); --festival-security-width: 560px; }
+    .f-first-flurry { display: grid; grid-template-columns: minmax(0, 1fr) 50px; gap: 10px; align-items: center; margin-top: 13px; padding: 17px 15px; color: var(--holiday-accent); background: var(--holiday-sheet); border: 1px solid var(--holiday-rule); border-block-end: 5px double var(--holiday-rule); }
+    .f-first-flurry [data-holiday-icon] { --festival-icon-size: 35px; display: grid; place-items: center; inline-size: 48px; block-size: 51px; border: 2px dotted; }
+    .f-first-flurry details { grid-column: 1 / -1; }
+    [data-holiday-theme="minor-snow"] .security .auth__card { border-inline-start-width: 1px; border-block-end: 3px double var(--holiday-rule); }
+  </style>
+  <article class="f-first-flurry" data-holiday-area="lead">
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+    <span data-holiday-icon></span>
+    <details><summary>初雪短笺</summary><p>第一片雪没有声音，落在还没有合上的书上。</p></details>
+  </article>
+</template>

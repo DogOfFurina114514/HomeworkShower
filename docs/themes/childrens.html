@@ -1,0 +1,22 @@
+<template data-holiday-page="childrens">
+  <style>
+    [data-holiday-theme="childrens"] {
+      --festival-wide-tracks: minmax(0, 286px) minmax(0, 1fr);
+      --festival-wide-areas: "lead lead" "aside login" "aside news" "summary summary" "work work" "foot foot";
+      --festival-security-width: 730px;
+    }
+    .f-block-title { padding: 17px 16px; color: #234050; background: #bde3e7; border-block-end: 6px dashed #d2843e; }
+    .f-toy-box { display: flex; gap: 14px; align-items: center; padding: 12px 16px; background: #fce2a2; color: #343522; }
+    .f-toy-box figure { flex: 0 0 68px; display: grid; grid-template-columns: repeat(2, 26px); gap: 4px; padding: 5px; }
+    .f-block { width: 25px; height: 25px; background: #b24c5c; }
+    .f-block:nth-child(2) { background: #397a91; clip-path: polygon(50% 0, 100% 100%, 0 100%); }
+    .f-block:nth-child(3) { grid-column: 2; background: #697e44; }
+    [data-festival-building] .f-block:nth-child(3) { grid-column: 1; grid-row: 2; }
+    [data-holiday-theme="childrens"] .security .auth__card { border-inline-start: 7px solid var(--holiday-accent); border-radius: 8px 0; }
+  </style>
+  <header class="f-block-title" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <aside class="f-toy-box" data-holiday-area="aside">
+    <figure aria-hidden="true"><i class="f-block"></i><i class="f-block"></i><i class="f-block"></i></figure>
+    <button type="button" class="festival-action" data-holiday-toggle="building" aria-pressed="false">换积木</button>
+  </aside>
+</template>

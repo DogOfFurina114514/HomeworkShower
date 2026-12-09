@@ -1,0 +1,31 @@
+<template data-holiday-page="programmers-1024">
+  <style>
+    [data-holiday-theme="programmers-1024"] {
+      --festival-wide-tracks: minmax(0, 216px) minmax(0, 1fr);
+      --festival-wide-areas: "lead lead" "login login" "aside news" "aside summary" "aside work" "foot foot";
+      --festival-security-width: 850px;
+      --festival-security-columns: repeat(2, minmax(0, 1fr));
+      --festival-code-fill: #102219;
+      --festival-code-ink: #d6f0d8;
+      --festival-code-accent: #9ce17e;
+      --festival-code-rule: #365843;
+    }
+    .f-terminal { background: #102219; color: #d6f0d8; }
+    .f-terminal { padding: 15px 20px 19px; font-family: Consolas, monospace; border-block-start: 5px solid #579955; }
+    .f-terminal .f-prompt { color: #9ce17e; }
+    .f-terminal .f-prompt::before { content: "> "; }
+    [data-holiday-theme="programmers-1024"] .subject-group > m3e-heading,
+    [data-holiday-theme="programmers-1024"] .group > h2 { border: 0; border-inline-start: 3px solid var(--holiday-accent); padding-inline: 10px; }
+    [data-holiday-theme="programmers-1024"] .security { border-inline: 1px dashed var(--holiday-rule); }
+  </style>
+  <header class="f-terminal" data-holiday-area="lead">
+    <code>~/homework · sh</code>
+    <h2 class="f-prompt" data-holiday-title></h2>
+    <p data-holiday-greeting></p>
+  </header>
+  <aside class="festival-code-log" data-holiday-area="aside" aria-hidden="true">
+    <header class="festival-code-log__head"><span>字符日志</span><code>SH</code></header>
+    <ol class="festival-code-log__list" data-holiday-code-log></ol>
+    <p class="festival-code-log__paused">已暂停</p>
+  </aside>
+</template>

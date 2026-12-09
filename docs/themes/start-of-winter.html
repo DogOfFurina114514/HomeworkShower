@@ -1,0 +1,14 @@
+<template data-holiday-page="start-of-winter">
+  <style>
+    [data-holiday-theme="start-of-winter"] {
+      --festival-wide-tracks: minmax(0, .55fr) minmax(0, 1fr);
+      --festival-wide-areas: "lead news" "lead login" "summary summary" "work work" "aside foot";
+      --festival-security-width: 760px;
+    }
+    .f-winter-store { display: grid; justify-items: start; gap: 9px; padding: 16px; color: #eff3e6; background: #304a44; border-block-end: 6px double #cbb087; }
+    .f-winter-store small { color: #f0c797; border-block-end: 1px dotted; }
+    .f-winter-store [data-holiday-icon] { --festival-icon-size: 38px; }
+    [data-holiday-theme="start-of-winter"] .security { border-inline-start: 2px solid var(--holiday-rule); }
+  </style>
+  <article class="f-winter-store" data-holiday-area="lead"><span data-holiday-icon></span><small>归藏 · 入冬</small><h2 data-holiday-title></h2><p data-holiday-greeting></p></article>
+</template>

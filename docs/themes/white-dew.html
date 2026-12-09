@@ -1,0 +1,15 @@
+<template data-holiday-page="white-dew">
+  <style>
+    [data-holiday-theme="white-dew"] { --festival-inset: 12px; --festival-security-width: 585px; }
+    .f-dew-herbs { display: grid; grid-template-columns: 50px minmax(0, 1fr); gap: 13px; align-items: end; margin-block-start: 12px; padding: 15px; background: #dcefe5; color: #294b4d; }
+    .f-dew-herbs [data-holiday-icon] { --festival-icon-size: 47px; color: #31667a; }
+    .f-dew-herbs h2 { font-family: KaiTi, serif; }
+    .f-dew-margin { padding: 7px 10px; color: var(--holiday-accent); border-block-start: 1px dotted; }
+    [data-holiday-theme="white-dew"] .security .auth__card { border-block-end: 1px dotted var(--holiday-rule); }
+  </style>
+  <figure class="f-dew-herbs" data-holiday-area="lead">
+    <span data-holiday-icon></span>
+    <figcaption><h2 data-holiday-title></h2><p data-holiday-greeting></p></figcaption>
+  </figure>
+  <footer class="f-dew-margin" data-holiday-area="foot">晨光还浅，草尖已经见白。</footer>
+</template>

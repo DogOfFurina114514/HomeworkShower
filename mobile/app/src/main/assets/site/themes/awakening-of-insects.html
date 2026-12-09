@@ -1,0 +1,15 @@
+<template data-holiday-page="awakening-of-insects">
+  <style>
+    [data-holiday-theme="awakening-of-insects"] { --festival-publish-width: 760px; --festival-security-width: 615px; }
+    .f-thunder-pane { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; padding: 16px 18px; background: #2d3934; color: #e9f1c9; }
+    .f-thunder-pane [data-holiday-icon] { --festival-icon-size: 42px; color: #b6c88c; }
+    .f-thunder-pane button { justify-self: start; }
+    [data-festival-thunder] .f-thunder-pane [data-holiday-icon] { color: #fff296; filter: drop-shadow(0 0 3px #f4e377); }
+    [data-holiday-theme="awakening-of-insects"] .topbar { border-block-end: 4px solid var(--holiday-accent); }
+    [data-holiday-theme="awakening-of-insects"] .security > section { border-block-start: 7px solid var(--holiday-rule); }
+  </style>
+  <section class="f-thunder-pane" data-holiday-area="lead">
+    <span data-holiday-icon></span><div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+    <button type="button" class="festival-action" data-holiday-toggle="thunder" aria-pressed="false">亮春雷</button>
+  </section>
+</template>

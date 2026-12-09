@@ -82,7 +82,6 @@ class MainActivity : Activity() {
             WebView.setWebContentsDebuggingEnabled(false)
             root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
             setContentView(root)
-            showSplash(message = "正在检查更新…", loading = true)
             startUpdateCheck()
         } catch (error: Throwable) {
             showCrash(error)
@@ -498,12 +497,12 @@ class MainActivity : Activity() {
             percent = 0
         )
         worker.execute {
-            val manifest = WebUpdater.fetchManifest(info.manifestUrl)
+            val manifest = WebUpdater.fetchManifest(info)
             val result = WebUpdater.update(
                 context = this@MainActivity,
                 targetManifest = manifest,
                 targetWebVersionCode = info.webVersionCode,
-                sources = info.webSources.ifEmpty { listOf("https://gh.dpik.top/", "https://gh.llkk.cc/", "") },
+                sources = info.webSources,
                 onProgress = { p ->
                     val percent = if (p.totalBytes > 0) (p.doneBytes * 100 / p.totalBytes).toInt() else -1
                     main.post {
@@ -537,6 +536,7 @@ class MainActivity : Activity() {
 
     /** 检查更新：拿版本信息 → 本体更新 → 热更新 → 进主界面 */
     private fun startUpdateCheck() {
+        showSplash(message = "正在检查更新…", loading = true)
         worker.execute {
             val info = UpdateChecker.loadVersionInfo()
             if (info == null) {
@@ -793,11 +793,28 @@ class MainActivity : Activity() {
     private class LocalSiteHandler(private val base: File) : WebViewAssetLoader.PathHandler {
         override fun handle(path: String): WebResourceResponse? {
             return try {
-                val relative = path.trimStart('/')
-                if (relative.isEmpty()) return null
-                val file = File(base, relative)
+                var relative = path.trimStart('/')
+
+                // 目录请求（/site/ 或 /site/xxx/）落到 index.html。
+                // 网页端把首页写成 "./"，在 App 里就会落到 /site/ 这个目录上。
+                if (relative.isEmpty() || relative.endsWith("/")) relative += "index.html"
+
+                var file = File(base, relative)
                 // 防目录穿越
                 if (!file.canonicalPath.startsWith(base.canonicalPath)) return null
+
+                // 无后缀路径回落到同名 .html。
+                // 网页端为了地址简洁用 /login、/timemachine 这种写法
+                // （GitHub Pages / 自定义域名都会自动补 .html），
+                // 但这里是按字面文件名找的 —— 不加这一层，App 里点「登录」就是 404。
+                if (!file.isFile && !relative.contains('.')) {
+                    val htmlFile = File(base, "$relative.html")
+                    if (htmlFile.isFile && htmlFile.canonicalPath.startsWith(base.canonicalPath)) {
+                        file = htmlFile
+                        relative = "$relative.html"
+                    }
+                }
+
                 if (!file.isFile) return null
                 // 必须显式禁缓存：这些文件就是热更新的产物，每跑一次更新内容就变了，
                 // 但 URL 没变。不设 Cache-Control 时 WebView 会按默认启发式缓存，

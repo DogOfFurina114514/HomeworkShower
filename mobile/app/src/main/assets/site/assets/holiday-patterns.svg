@@ -1,0 +1,171 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="112" height="72" viewBox="0 0 112 72"
+     fill="none" stroke="#9da5a0" stroke-width="1.25" stroke-opacity=".27"
+     stroke-linecap="round" stroke-linejoin="round">
+  <title>Holiday pattern tiles</title>
+  <!-- Each view selects one seamless tile from the shared, cacheable image. -->
+  <view id="eve" viewBox="0 0 112 72"/>
+  <g>
+    <path d="M13 12h14v30H13z M10 12h20m-20 30h20m-10-25v5m0 6v7 M78 31h14v30H78z M75 31h20m-20 30h20m-10-25v5m0 6v7M56 8v10m-5-5h10m-18 39v12m-6-6h12"/>
+  </g>
+  <view id="spring" viewBox="112 0 112 72"/>
+  <g transform="translate(112)">
+    <path d="m14 18 14-14 14 14-14 14z m7 0 7-7 7 7-7 7z m35 36 14-14 14 14-14 14z m7 0 7-7 7 7-7 7z M69 11l9 9 9-9m4 42 9-9 9 9m-104 0 9-9 9 9"/>
+  </g>
+  <view id="lantern" viewBox="224 0 112 72"/>
+  <g transform="translate(224)">
+    <path d="M0 8q28 15 56 0t56 0M28 15v10m56-10v19M21 25h14c10 0 10 18 0 18H21c-10 0-10-18 0-18Zm7 18v11m-4-11v6m8-6v6m47-15h10c7 0 7 14 0 14H79c-7 0-7-14 0-14Zm5 14v11M24 25q-5 9 0 18m8-18q5 9 0 18"/>
+  </g>
+  <view id="qingming" viewBox="336 0 112 72"/>
+  <g transform="translate(336)">
+    <path d="M12 4c22 9 28 24 31 38M13 5c10 14 22 8 24 27m-14-14c2 12 5 13 9 20m-19 8-5 9m49-34-5 9m13 5-5 9m13-36-5 8m30 1-5 8m10 21-5 9m-56 3-5 9m43-16-5 9"/>
+  </g>
+  <view id="dragon-boat" viewBox="448 0 112 72"/>
+  <g transform="translate(448)">
+    <path d="M0 21q14-11 28 0t28 0t28 0t28 0 M0 30q14-11 28 0t28 0t28 0t28 0 M0 56q14-11 28 0t28 0t28 0t28 0 M0 65q14-11 28 0t28 0t28 0t28 0"/>
+  </g>
+  <view id="qixi" viewBox="560 0 112 72"/>
+  <g transform="translate(560)">
+    <path stroke-dasharray="2 4" d="m15 24 24-14 27 20 32-12 M24 57l23-14 29 13 20 8"/>
+    <path d="M15 19v10m-5-5h10M39 5v10m-5-5h10M66 25v10m-5-5h10m37-17v10m-5-5h10M47 38v10m-5-5h10m24 8v10m-5-5h10"/>
+  </g>
+  <view id="mid-autumn" viewBox="672 0 112 72"/>
+  <g transform="translate(672)">
+    <path d="M46 25a14 14 0 1 0-21 11M65 23h36m-25 5h21M8 43h49c10 0 10-12 2-12-4 0-7 2-7 5H39m-28 13h29m-5 12h44c9 0 9-11 2-11-4 0-6 2-6 4H62m17 12h23"/>
+  </g>
+  <view id="double-ninth" viewBox="784 0 112 72"/>
+  <g transform="translate(784)">
+    <path d="M0 36l24-17 18 13 21-23 31 27 18-13 M0 50l24-17 18 13 21-23 31 27 18-13 M0 64l24-17 18 13 21-23 31 27 18-13M63 9V3l8 2-8 3"/>
+  </g>
+  <view id="new-year" viewBox="896 0 112 72"/>
+  <g transform="translate(896)">
+    <path d="M25 6v7m0 14v7M11 20h7m14 0h7m-24-9 5 5m10 9 5 5m0-19-5 5M20 25l-5 5m58 10v7m0 14v7M59 54h7m14 0h7m-24-9 5 5m10 9 5 5m0-19-5 5m-10 9-5 5m38-54v15m-7-7h14M33 52h12m-6-6v12"/>
+  </g>
+  <view id="valentine" viewBox="1008 0 112 72"/>
+  <g transform="translate(1008)">
+    <path d="M13 16h27v17H13zm0 0 13.5 10L40 16m-27 17 9-10m18 10-9-10M70 41h27v17H70zm0 0 13.5 10L97 41m-27 17 9-10m18 10-9-10M74 17c-8-9-14 7 0 12 14-5 8-21 0-12ZM34 49c-6-6-10 5 0 9 10-4 6-15 0-9Z"/>
+  </g>
+  <view id="labour" viewBox="1120 0 112 72"/>
+  <g transform="translate(1120)">
+    <path d="M0 14h112M0 17h112M0 48h112M0 51h112M15 14 1 1m39 13L27 1m38 13L52 1m38 13L77 1m32 8-8-8M6 48l28-31m-3 31 28-31m-3 31 28-31m-3 31 28-31M12 51 0 64m37-13L18 72m44-21L43 72m44-21L68 72m40-17L93 72"/>
+  </g>
+  <view id="childrens" viewBox="1232 0 112 72"/>
+  <g transform="translate(1232)">
+    <circle cx="20" cy="16" r="8"/>
+    <circle cx="59" cy="58" r="5"/>
+    <path d="m53 11 12-4 4 12-12 4Zm33 39 11-13 10 13Zm-72 4 8-10 8 10Zm23-24 7 5m47-23 6 8M42 60l-5 6m46-34 6-4m-34 18 3-8"/>
+  </g>
+  <view id="teachers" viewBox="1344 0 112 72"/>
+  <g transform="translate(1344)">
+    <path stroke-dasharray="3 3" d="M0 13h112M0 37h112M0 61h112"/>
+    <path d="M0 24h112M0 48h112M28 0v72m56-72v72"/>
+  </g>
+  <view id="national" viewBox="1456 0 112 72"/>
+  <g transform="translate(1456)">
+    <path d="M0 9q28 13 56 0t56 0m-97 6 3 14 10-11m8 0 9 11 4-17m29-8 8 16 7-15m6 32-2 7-7 1 6 4-2 7 6-4 6 4-2-7 6-4-7-1ZM27 48l-2 5-5 1 4 3-1 5 4-3 5 3-2-5 4-3-5-1Z"/>
+  </g>
+  <view id="programmers-1024" viewBox="1568 0 112 72"/>
+  <g transform="translate(1568)">
+    <path d="M0 12h112M0 36h112M0 60h112M15 19l7 5-7 5m14-1h11m28 18 7 5-7 5m14-1h11"/>
+    <path fill="#9da5a0" fill-opacity=".3" d="M47 20h4v8h-4zm54 27h4v8h-4z"/>
+  </g>
+  <view id="halloween" viewBox="1680 0 112 72"/>
+  <g transform="translate(1680)">
+    <path d="M13 20q8-10 17-5l3-5 3 5q9-5 17 5-11-3-17 7l-3-4-3 4q-7-10-17-7Zm55 29q7-8 14-4l3-4 3 4q7-4 14 4-10-2-14 6l-3-3-3 3q-4-8-14-6ZM80 10a7 7 0 1 1-8 8 6 6 0 0 0 8-8ZM22 50v12m-6-6h12m76-44v10m-5-5h10"/>
+  </g>
+  <view id="christmas-eve" viewBox="1792 0 112 72"/>
+  <g transform="translate(1792)">
+    <path d="M16 38h16v17H16zm-4 17h24M24 29c-9 0 0-11 0-11s9 11 0 11Zm52 15h13v17H76zm-4 17h21M83 38c-8 0 0-10 0-10s8 10 0 10ZM42 6v12m-6-6h12m14 31v12m-6-6h12m44-32H99m7-7v14"/>
+  </g>
+  <view id="christmas" viewBox="1904 0 112 72"/>
+  <g transform="translate(1904)">
+    <path d="m22 10 9 12h-5l10 12H8l10-12h-5Zm0 24v7m62-8 8 10h-4l9 11H71l9-11h-4Zm0 21v7M56 9v14m-7-7h14m-7 33v12m-6-6h12m40-46v10m-5-5h10"/>
+    <circle cx="38" cy="54" r="3"/>
+    <circle cx="79" cy="17" r="3"/>
+  </g>
+  <view id="easter" viewBox="2016 0 112 72"/>
+  <g transform="translate(2016)">
+    <path d="M21 10c8 0 13 11 13 17a13 13 0 0 1-26 0c0-6 5-17 13-17ZM9 25l6 4 6-4 6 4 6-4m53 9c7 0 12 11 12 17a12 12 0 0 1-24 0c0-6 5-17 12-17Zm-11 14h22m-21 6h20M51 44l-5 4 5 4 5-4Zm3-31 5 4 5-4-5-4Z"/>
+  </g>
+  <view id="mothers" viewBox="2128 0 112 72"/>
+  <g transform="translate(2128)">
+    <path d="M26 19c-11-14-17 0-7 5-11 9 1 17 7 5 6 12 18 4 7-5 10-5 4-19-7-5Zm52 22c-11-14-17 0-7 5-11 9 1 17 7 5 6 12 18 4 7-5 10-5 4-19-7-5ZM53 18q9 1 10-8-9-1-10 8ZM44 58q9 1 10-8-9-1-10 8ZM97 17q9 1 10-8-9-1-10 8Z"/>
+  </g>
+  <view id="fathers" viewBox="2240 0 112 72"/>
+  <g transform="translate(2240)">
+    <path d="m0 12 28 24 28-24 28 24 28-24M0 18l28 24 28-24 28 24 28-24M0 42l28 24 28-24 28 24 28-24M0 48l28 24 28-24 28 24 28-24"/>
+  </g>
+  <view id="programmers" viewBox="2352 0 112 72"/>
+  <g transform="translate(2352)">
+    <path d="M0 20h21l8-8h29m7 20h17l12-12h18M0 55h12l9-9h19l10-10h12m-4 22h22l7-7h16"/>
+    <circle cx="61" cy="12" r="3"/>
+    <circle cx="62" cy="32" r="3"/>
+    <circle cx="55" cy="58" r="3"/>
+    <circle cx="106" cy="51" r="3"/>
+  </g>
+  <view id="thanksgiving" viewBox="2464 0 112 72"/>
+  <g transform="translate(2464)">
+    <path d="M36 11c-19-1-21 9-16 14 8 7 17 0 16-14ZM12 33l18-15m67 20c-18-6-23 4-18 11 6 8 16 4 18-11ZM66 54l24-11M64 28c8-4 5-13-7-12-5 13 3 17 7 12ZM42 60c9 4 14-3 8-13-13 1-16 9-8 13Z"/>
+  </g>
+  <view id="exam" viewBox="2576 0 112 72"/>
+  <g transform="translate(2576)">
+    <path d="M0 4h112M0 28h112M0 52h112M10 0v72"/>
+    <rect x="19" y="12" width="11" height="6" rx="3"/>
+    <rect x="40" y="12" width="11" height="6" rx="3"/>
+    <rect x="61" y="12" width="11" height="6" rx="3"/>
+    <rect x="82" y="12" width="11" height="6" rx="3"/>
+    <rect x="19" y="36" width="11" height="6" rx="3"/>
+    <rect x="40" y="36" width="11" height="6" rx="3" fill="#9da5a0" fill-opacity=".24"/>
+    <rect x="61" y="36" width="11" height="6" rx="3"/>
+    <rect x="82" y="36" width="11" height="6" rx="3"/>
+    <rect x="19" y="60" width="11" height="6" rx="3"/>
+    <rect x="40" y="60" width="11" height="6" rx="3"/>
+    <rect x="61" y="60" width="11" height="6" rx="3" fill="#9da5a0" fill-opacity=".24"/>
+    <rect x="82" y="60" width="11" height="6" rx="3"/>
+  </g>
+  <view id="minor-cold" viewBox="2688 0 112 72"/>
+  <path transform="translate(2688)" d="M19 5v24M8 11l22 12M8 23l22-12m27 30v21M47 47l20 10M47 57l20-10m15-32h22m-17 4h12m-13 41h19"/>
+  <view id="major-cold" viewBox="2800 0 112 72"/>
+  <path transform="translate(2800)" d="m2 57 26-37 19 21 21-31 42 47M21 30l7 4 6-4m26-7 8 5 7-5M2 64h108m-88 5h78M9 11v10m-5-5h10m86 8v10m-5-5h10"/>
+  <view id="start-of-spring" viewBox="2912 0 112 72"/>
+  <path transform="translate(2912)" d="M21 51V28c-9 0-13-5-13-12 9 0 13 5 13 12 0-10 5-15 14-15 0 9-5 15-14 15m39 35V49c-9 0-13-6-13-12 8 0 13 5 13 12 0-10 4-14 13-14 0 9-5 14-13 14m31-20V17m-5-6c4 0 5 3 5 6 5 0 8-3 8-7"/>
+  <view id="rain-water" viewBox="3024 0 112 72"/>
+  <path transform="translate(3024)" d="m9 6-5 11m25-7-5 11m27-9-5 11m30-14-5 11m27-10-5 11M17 29c6 8 9 12 9 17a9 9 0 1 1-18 0c0-5 3-9 9-17Zm63 7c4 5 6 9 6 12a6 6 0 1 1-12 0c0-3 2-7 6-12ZM0 61q28-8 56 0t56 0"/>
+  <view id="awakening-of-insects" viewBox="3136 0 112 72"/>
+  <path transform="translate(3136)" d="m20 5-11 17h11l-4 15 16-21H22l5-11m58 10L73 31h13l-5 19 20-24H89l4-11M33 54c4-8 12-8 16 0-4 8-12 8-16 0Zm8-5v10M5 63l7-4m49-52 7 4m27 47 10 3"/>
+  <view id="spring-equinox" viewBox="3248 0 112 72"/>
+  <path transform="translate(3248)" d="M0 30h112M13 30a14 14 0 0 1 28 0m30 0a14 14 0 0 0 28 0M5 40h42m18-20h42M27 9v5m-14 1 4 3m24-3-4 3M85 47v5m-14-6 4-3m24 3-4-3M15 59q12-7 24 0m34-2q12-7 24 0"/>
+  <view id="grain-rain" viewBox="3360 0 112 72"/>
+  <path transform="translate(3360)" d="m14 8-5 10m32-11-5 10m32-9-5 10m32-9-5 10M27 64V32m0 19c-8 0-13-5-14-10 8 0 13 4 14 10 1-10 6-15 14-15-1 8-6 13-14 15m53 13V32m0 19c-8 0-13-5-14-10 8 0 13 4 14 10 1-10 6-15 14-15-1 8-6 13-14 15"/>
+  <view id="start-of-summer" viewBox="3472 0 112 72"/>
+  <path transform="translate(3472)" d="M8 24c9-15 27-15 36 0-9 14-27 14-36 0Zm4 0h27m-14 0v15m34 12c9-15 29-15 38 0-9 14-29 14-38 0Zm5 0h28m-14 0v13M57 6q10 10 20 0m13 11q7 8 14 0"/>
+  <view id="grain-buds" viewBox="3584 0 112 72"/>
+  <path transform="translate(3584)" d="M0 56q28-15 56 0t56 0M0 63q28-15 56 0t56 0M17 43V15m0 9c-8 0-10-7-10-13 6 2 10 6 10 13 0-8 4-10 10-13 0 6-2 13-10 13m34 21V20m0 7c-6 0-10-4-10-10 6 1 10 5 10 10 0-6 4-9 10-10 0 6-4 10-10 10m28 16V19m0 7c-6 0-10-4-10-10 6 1 10 5 10 10 0-6 4-9 10-10 0 6-4 10-10 10"/>
+  <view id="grain-in-ear" viewBox="3696 0 112 72"/>
+  <path transform="translate(3696)" d="M21 64V8m0 16-9-10m9 18 11-14M21 43l-9-10m9 20 11-15m26 26V9m0 16-9-10m9 18 11-14M58 44l-9-10m9 20 11-15m25 25V8m0 17-9-10m9 18 11-14M94 44l-9-10m9 20 11-15"/>
+  <view id="summer-solstice" viewBox="3808 0 112 72"/>
+  <path transform="translate(3808)" d="M39 29a11 11 0 1 1-22 0 11 11 0 0 1 22 0ZM28 5v8m0 32v8M4 29h8m32 0h8M10 11l6 6m24 24 6 6m0-36-6 6M16 41l-6 6m48 8h51m-42 6h31m-35-35h43m-31 6h26m-36 7h33"/>
+  <view id="minor-heat" viewBox="3920 0 112 72"/>
+  <path transform="translate(3920)" d="M4 14h61c12 0 12-12 0-12M19 31h79c14 0 14 17 0 17M8 48h57c17 0 17 19 0 19M1 64h24m2-43h29m28-5h23"/>
+  <view id="major-heat" viewBox="4032 0 112 72"/>
+  <path transform="translate(4032)" d="M21 52c-14 0-15-14-5-25-1 7 4 6 5 9 5-4 9-12 7-23 7 8 14 25 6 34-3 4-8 5-13 5Zm63 6c-12 0-12-12-3-20-1 5 2 5 3 7 4-4 7-10 5-19 6 7 11 20 5 27-2 4-6 5-10 5Zm-37-4 8-9m-1-21 8-9m-5 53 9-8m29-48 7-7"/>
+  <view id="start-of-autumn" viewBox="4144 0 112 72"/>
+  <path transform="translate(4144)" d="M10 31c1-15 14-21 30-20-4 15-16 22-30 20Zm-3 8 26-22m33 39c1-15 14-21 30-20-4 15-16 22-30 20Zm-3 8 26-22M47 8q7 6 17 0m18 13q13 6 24-2m-83 41q11 8 22 0"/>
+  <view id="end-of-heat" viewBox="4256 0 112 72"/>
+  <path transform="translate(4256)" d="M0 24q14-16 28 0t28 0t28 0t28 0M0 32q14-16 28 0t28 0t28 0t28 0M0 56q28-8 56 0t56 0M0 62q28-8 56 0t56 0"/>
+  <view id="white-dew" viewBox="4368 0 112 72"/>
+  <path transform="translate(4368)" d="M12 30c0-7 8-18 8-18s8 11 8 18a8 8 0 0 1-16 0Zm57 18c0-6 6-14 6-14s6 8 6 14a6 6 0 0 1-12 0ZM5 58c18-13 31-17 52-10M58 21c17-10 36-10 48-3m-64 7 6 4m41 34 10 3"/>
+  <view id="autumn-equinox" viewBox="4480 0 112 72"/>
+  <path transform="translate(4480)" d="M0 31h112M13 31a16 16 0 0 1 32 0 16 16 0 0 1-32 0Zm54 0a16 16 0 0 1 32 0 16 16 0 0 1-32 0ZM8 40h42m12-18h42M25 56l6-5 6 5m35 0 6-5 6 5m-30 8 6-5 6 5"/>
+  <view id="cold-dew" viewBox="4592 0 112 72"/>
+  <path transform="translate(4592)" d="M27 17s-11 15-11 21a11 11 0 1 0 22 0c0-6-11-21-11-21Zm54 18s-7 10-7 14a7 7 0 1 0 14 0c0-4-7-14-7-14ZM59 6v12m-6-6h12m35 8v10m-5-5h10M7 61h36m12 3h35"/>
+  <view id="frost-descent" viewBox="4704 0 112 72"/>
+  <path transform="translate(4704)" d="m0 15 23 16 32-20 25 21 32-20M0 43l23 16 32-20 25 21 32-20M23 18v25m-9-12h18m-16-7 14 14m0-14-14 14m64-18v24m-9-12h18m-16-7 14 14m0-14L73 39"/>
+  <view id="start-of-winter" viewBox="4816 0 112 72"/>
+  <path transform="translate(4816)" d="M20 11 6 27h28Zm0 16v23m-10 0h20m54-15L70 51h28Zm0 16v15m-10 0h20M0 56q14-10 28 0t28 0t28 0t28 0M52 13v10m-5-5h10m41-10v10m-5-5h10"/>
+  <view id="minor-snow" viewBox="4928 0 112 72"/>
+  <path transform="translate(4928)" d="M23 7v24M13 13l20 12M13 25l20-12m-13-2 3 3 3-3m-6 16 3-3 3 3m47 12v23M63 44l20 12M63 56l20-12m-13-2 3 3 3-3m-6 16 3-3 3 3M52 12v7m-4-3h8m43 13v7m-4-3h8m-94 20v7m-4-3h8"/>
+  <view id="major-snow" viewBox="5040 0 112 72"/>
+  <path transform="translate(5040)" d="M27 3v36M11 12l32 18M11 30l32-18m-20-5 4 5 4-5m-8 29 4-5 4 5M14 7l2 8-8 1m32-9-2 8 8 1M14 35l2-8-8-1m32 9-2-8 8-1m34 12v30M66 46l28 14M66 60l28-14m-17-4 3 4 3-4m-6 23 3-4 3 4M57 15l3 3-3 3-3-3ZM97 13l4 4-4 4-4-4ZM31 55l4 4-4 4-4-4Z"/>
+  <view id="winter-solstice" viewBox="5152 0 112 72"/>
+  <path transform="translate(5152)" d="M10 27h33l-6 13H16Zm6 16h21m-17-21c-4-4 4-6 0-10m7 10c-4-4 4-6 0-10m7 10c-4-4 4-6 0-10m26 37h36l-6 14H66Zm6 17h24m-17-22c-5-4 5-6 0-11m9 11c-5-4 5-6 0-11m9 11c-5-4 5-6 0-11M4 56h31m25-40h31"/>
+</svg>

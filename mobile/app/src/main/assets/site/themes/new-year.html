@@ -1,0 +1,22 @@
+<template data-holiday-page="new-year">
+  <style>
+    [data-holiday-theme="new-year"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 185px);
+      --festival-wide-areas: "lead lead" "login login" "news news" "summary aside" "work aside" "foot foot";
+      --festival-security-width: 760px;
+      --festival-security-columns: repeat(2, minmax(0, 1fr));
+    }
+    .f-year-ticket { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; padding: 15px 0 15px 16px; color: #e8fcf7; background: #214c60; border-block-start: 4px solid #88d0c4; }
+    .f-year-ticket time { border-inline-start: 1px dashed #b4e7ee; padding: 12px 12px; font: 700 21px Consolas, monospace; }
+    .f-new-page { padding: 13px 16px; color: var(--holiday-accent); background: var(--holiday-sheet); border-block-end: 2px dashed; }
+    .f-new-page p { margin-block-start: 7px; }
+    [data-holiday-theme="new-year"] .security { border-inline-start: 1px dotted var(--holiday-accent); }
+  </style>
+  <header class="f-year-ticket" data-holiday-area="lead">
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+    <time datetime="01-01">01/01</time>
+  </header>
+  <details class="f-new-page" data-holiday-area="aside">
+    <summary>翻开新一页</summary><p>新的一年，从今天这一页写起。</p>
+  </details>
+</template>

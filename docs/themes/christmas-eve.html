@@ -1,0 +1,19 @@
+<template data-holiday-page="christmas-eve">
+  <style>
+    [data-holiday-theme="christmas-eve"] { --festival-security-width: 480px; --festival-inset: min(2%, 18px); }
+    .f-window-story { display: grid; grid-template-columns: minmax(0, 1fr) minmax(100px, .45fr); gap: 14px; align-items: center; padding: 15px 17px; margin-top: 12px; color: #ffeddf; background: #49324a; border-block-start: 2px solid #ecbe9d; }
+    .f-window-story figure { color: #ffdaaa; }
+    .f-window-glass { display: grid; grid-template-columns: repeat(2, minmax(0, 29px)); justify-content: start; gap: 2px; margin-block-end: 5px; }
+    .f-window-glass i { display: block; height: 20px; background: #ffd388; opacity: calc(var(--festival-window-light, 60) * .01); }
+    .f-window-glass i:nth-child(2n) { background-color: #ffc0a2; }
+    .f-window-story input { width: 100%; }
+    [data-holiday-theme="christmas-eve"] .security .auth__card { border-block-start-color: var(--holiday-accent); border-inline: 1px solid var(--holiday-rule); }
+  </style>
+  <section class="f-window-story" data-holiday-area="lead">
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+    <figure>
+      <div class="f-window-glass" aria-hidden="true"><i></i><i></i><i></i><i></i></div>
+      <figcaption><label>窗灯亮度 <input type="range" min="12" max="100" value="60" data-holiday-range="window-light"></label></figcaption>
+    </figure>
+  </section>
+</template>

@@ -1,0 +1,21 @@
+<template data-holiday-page="major-snow">
+  <style>
+    [data-holiday-theme="major-snow"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 302px);
+      --festival-wide-areas: "lead aside" "login aside" "news aside" "summary summary" "work work" "foot foot";
+      --festival-security-width: 840px;
+      --festival-security-columns: repeat(2, minmax(0, 1fr));
+    }
+    .f-snowfall-watch { display: grid; align-content: center; padding: 15px 19px; color: #e9f5ff; background: #26465e; border-inline-start: 8px double #a9c7dd; }
+    .f-snow-shutters { display: flex; gap: 12px; flex-wrap: wrap; align-items: center; padding: 11px 15px; color: #2b4755; background: #d2e6e9; }
+    .f-snow-shutters svg { display: block; inline-size: 100px; block-size: 50px; border: 2px solid #69808d; }
+    .f-snow-shutters path { opacity: .25; }
+    [data-festival-shutters] .f-snow-shutters path { opacity: 1; }
+    [data-holiday-theme="major-snow"] .security .auth__card { border: 4px double var(--holiday-rule); }
+  </style>
+  <header class="f-snowfall-watch" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <figure class="f-snow-shutters" data-holiday-area="aside">
+    <svg viewBox="0 0 100 50" aria-hidden="true"><path fill="#618398" d="M0 44 26 17 39 30 61 7 100 44v6H0Z"/><path fill="#f5fbff" d="m12 32 14-15 13 13 22-23 14 14-13-5-9 4-6 10-13 6-9-10Z"/><path fill="none" stroke="#69808d" d="M50 0v50M0 25h100"/></svg>
+    <button type="button" class="festival-action" aria-pressed="false" data-holiday-toggle="shutters">开雪窗</button>
+  </figure>
+</template>

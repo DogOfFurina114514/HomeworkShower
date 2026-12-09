@@ -1,0 +1,19 @@
+<template data-holiday-page="thanksgiving">
+  <style>
+    [data-holiday-theme="thanksgiving"] {
+      --festival-inset: 12px;
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 218px);
+      --festival-wide-areas: "lead lead" "login login" "news news" "summary summary" "work aside" "foot aside";
+      --festival-security-width: 685px;
+    }
+    .f-table-runner { margin-top: 12px; padding: 18px 20px; background: #6b3b35; color: #fff0d1; border-inline: 6px double #efd19c; text-align: center; }
+    .f-table-runner p { max-width: 50ch; margin-inline: auto; }
+    .f-table-note { padding: 13px 16px; color: var(--holiday-accent); background: var(--holiday-sheet); border-block-start: 4px double var(--holiday-foil); }
+    .f-table-note blockquote { padding-block-start: 7px; }
+    [data-holiday-theme="thanksgiving"] .security { border-block-end: 4px double var(--holiday-rule); }
+  </style>
+  <header class="f-table-runner" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <details class="f-table-note" data-holiday-area="aside">
+    <summary>餐桌便笺</summary><blockquote>想起一个帮过你的人，留一句真心的谢谢。</blockquote>
+  </details>
+</template>

@@ -1,0 +1,28 @@
+<template data-holiday-page="programmers">
+  <style>
+    [data-holiday-theme="programmers"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 248px);
+      --festival-wide-areas: "lead aside" "login aside" "news aside" "summary aside" "work aside" "foot foot";
+      --festival-areas: "lead" "login" "news" "aside" "summary" "work" "foot";
+      --festival-auth-width: 720px;
+      --festival-code-fill: #203440;
+      --festival-code-ink: #bff0df;
+      --festival-code-accent: #95f0df;
+      --festival-code-rule: #42616a;
+    }
+    .f-debugger { display: grid; gap: 7px; padding: 14px 20px 18px; background: #dceee8; color: #154139; border-inline-start: 7px solid #278e8a; }
+    .f-register { color: #225f5d; font: 700 14px Consolas, monospace; }
+    [data-holiday-theme="programmers"] .security > section,
+    [data-holiday-theme="programmers"] .publish > form { border-inline-start: 5px solid var(--holiday-accent); border-radius: 0; }
+  </style>
+  <section class="f-debugger" data-holiday-area="lead">
+    <span class="f-register">DAY 256 · 0x0100</span>
+    <h2 data-holiday-title></h2>
+    <p data-holiday-greeting></p>
+  </section>
+  <aside class="festival-code-log" data-holiday-area="aside" aria-hidden="true">
+    <header class="festival-code-log__head"><span>字符日志</span><code>BIN</code></header>
+    <ol class="festival-code-log__list" data-holiday-code-log></ol>
+    <p class="festival-code-log__paused">已暂停</p>
+  </aside>
+</template>

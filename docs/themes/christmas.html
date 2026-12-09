@@ -1,0 +1,22 @@
+<template data-holiday-page="christmas">
+  <style>
+    [data-holiday-theme="christmas"] {
+      --festival-wide-tracks: minmax(0, 190px) minmax(0, 1fr);
+      --festival-wide-areas: "lead lead" "aside login" "aside news" "aside summary" "aside work" "foot foot";
+      --festival-security-width: 820px;
+      --festival-security-columns: repeat(2, minmax(0, 1fr));
+    }
+    .f-evergreen-bough { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 13px; align-items: center; padding: 15px 20px; color: #effce8; background: #21503e; border-block: 3px double #eeb5a6; }
+    .f-evergreen-bough [data-holiday-icon] { color: #f1c2a9; }
+    .f-gift-tag { padding: 16px; background: #f1dfc9; color: #58332e; border-inline-start: 7px solid #a94852; }
+    .f-gift-tag[open] { background: #f8edd6; color: #3b4930; }
+    .f-gift-tag p { padding-block-start: 6px; }
+    [data-holiday-theme="christmas"] .security .auth__card { border-block-start: 4px double var(--holiday-accent); }
+  </style>
+  <header class="f-evergreen-bough" data-holiday-area="lead">
+    <span data-holiday-icon></span><div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+  </header>
+  <details class="f-gift-tag" data-holiday-area="aside">
+    <summary>拆开礼物</summary><p>给你一张不记分的奖状：谢谢你认真走完这一年。</p>
+  </details>
+</template>

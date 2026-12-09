@@ -1,0 +1,20 @@
+<template data-holiday-page="halloween">
+  <style>
+    [data-holiday-theme="halloween"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 192px);
+      --festival-wide-areas: "lead aside" "login aside" "summary aside" "work aside" "news news" "foot foot";
+      --festival-security-width: 590px;
+    }
+    .f-porch { padding: 17px 20px; color: #ffe6bf; background: #322b3e; border-block-end: 3px dotted #e89958; }
+    .f-pumpkin-lamp { display: flex; align-items: center; gap: 11px; padding: 12px 14px; color: #ffbe74; background: #4a2c40; }
+    .f-pumpkin-lamp svg { opacity: .65; }
+    [data-festival-pumpkin] .f-pumpkin-lamp svg { opacity: 1; fill: #d4752d; stroke: #fff2b5; }
+    [data-holiday-theme="halloween"] .topbar { border-bottom: 2px dotted var(--holiday-accent); }
+    [data-holiday-theme="halloween"] .security > section { border-block-end: 1px dashed var(--holiday-accent); }
+  </style>
+  <header class="f-porch" data-holiday-area="lead"><h2 data-holiday-title></h2><p data-holiday-greeting></p></header>
+  <aside class="f-pumpkin-lamp" data-holiday-area="aside">
+    <span data-holiday-icon></span>
+    <button type="button" class="festival-action" aria-pressed="false" data-holiday-toggle="pumpkin">点南瓜灯</button>
+  </aside>
+</template>

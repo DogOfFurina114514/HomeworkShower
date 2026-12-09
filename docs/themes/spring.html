@@ -1,0 +1,25 @@
+<template data-holiday-page="spring">
+  <style>
+    [data-holiday-theme="spring"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 210px);
+      --festival-wide-areas: "lead lead" "login login" "news aside" "summary summary" "work work" "foot foot";
+      --festival-security-width: 800px;
+      --festival-security-columns: repeat(2, minmax(0, 1fr));
+    }
+    .f-spring-gate { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 12px; align-items: center; padding: 18px 22px; background: #892a35; color: #fff4e5; border-block: 5px double #f9d27d; }
+    .f-spring-gate .f-fu { display: grid; place-items: center; inline-size: 55px; block-size: 55px; border: 2px solid #f9d27d; color: #ffdf98; font: 700 31px/1 KaiTi, serif; transform: rotate(45deg) scale(.79); }
+    .f-spring-gate .f-fu span { transform: rotate(-45deg); }
+    .f-red-note { margin: 12px 14px 0; padding: 9px 13px; background: #8b2834; color: #ffe7a9; border: 3px double #f9d27d; }
+    .f-red-note[open] { background: #ffe8ae; color: #6e232a; }
+    .f-red-note p { padding-block-start: 8px; }
+    [data-holiday-theme="spring"] .security > section { border-inline: 3px double var(--holiday-rule); }
+  </style>
+  <header class="f-spring-gate" data-holiday-area="lead">
+    <div class="f-fu" aria-hidden="true"><span>福</span></div>
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+  </header>
+  <details class="f-red-note" data-holiday-area="aside">
+    <summary>打开福帖</summary>
+    <p>一帘春色开新卷，满案书声贺岁欢。</p>
+  </details>
+</template>

@@ -1,0 +1,23 @@
+<template data-holiday-page="dragon-boat">
+  <style>
+    [data-holiday-theme="dragon-boat"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, .32fr);
+      --festival-wide-areas: "lead lead" "login login" "summary aside" "work aside" "news news" "foot foot";
+      --festival-security-width: 710px;
+    }
+    .f-ferry { padding: 18px 20px; color: #effcf6; background: #1b534e; border-block-end: 6px double #e6c67b; }
+    .f-ferry-channel { padding: 12px 18px; background: #c7e4d8; color: #1b534e; }
+    .f-ferry-channel [data-holiday-icon] { display: block; margin-block-end: 8px; border-block-end: 2px solid; }
+    .f-ferry-channel svg { transition: transform 450ms ease-out; }
+    [data-festival-row] .f-ferry-channel svg { transform: translateX(72px); }
+    @media (prefers-reduced-motion: reduce) { .f-ferry-channel svg { transition: none; } }
+    [data-holiday-theme="dragon-boat"] .security > section { border-block-end: 5px double var(--holiday-rule); }
+  </style>
+  <header class="f-ferry" data-holiday-area="lead">
+    <h2 data-holiday-title></h2><p data-holiday-greeting></p>
+  </header>
+  <aside class="f-ferry-channel" data-holiday-area="aside">
+    <div data-holiday-icon></div>
+    <button type="button" class="festival-action" data-holiday-toggle="row" aria-pressed="false">起桨</button>
+  </aside>
+</template>

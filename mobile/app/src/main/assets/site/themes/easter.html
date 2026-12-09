@@ -1,0 +1,18 @@
+<template data-holiday-page="easter">
+  <style>
+    [data-holiday-theme="easter"] { --festival-security-width: 570px; }
+    .f-egg-garden { display: flex; flex-wrap: wrap; align-items: center; padding: 12px 18px; gap: 8px 20px; background: #dce8bb; color: #2f452c; border-block-end: 4px dotted #536940; }
+    .f-egg-garden h2 { font-family: Georgia, KaiTi, serif; }
+    .f-egg-basket { display: flex; align-items: end; gap: 5px; padding: 4px 3px; border-block-end: 4px double #556847; }
+    .f-egg-basket b { width: 19px; height: 27px; border-radius: 50% 50% 43% 43%; background: #9b5364; }
+    .f-egg-basket b:nth-child(2) { height: 32px; background: #396d84; }
+    .f-egg-basket b:last-child { background: #a36937; }
+    [data-festival-eggs] .f-egg-basket b { background-image: repeating-linear-gradient(135deg, transparent 0 4px, #ffefba 4px 7px); }
+    [data-holiday-theme="easter"] .security .auth__card { border-block-start: 4px dotted var(--holiday-rule); }
+  </style>
+  <section class="f-egg-garden" data-holiday-area="lead">
+    <figure class="f-egg-basket" aria-hidden="true"><b></b><b></b><b></b></figure>
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+    <button type="button" class="festival-action" aria-pressed="false" data-holiday-toggle="eggs">画彩蛋</button>
+  </section>
+</template>

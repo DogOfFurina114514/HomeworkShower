@@ -1,12 +1,12 @@
 # 手机端（Android WebView 壳）
 
-就是把**与网页端完全相同的那一份页面**内置进 App，用 WebView 打开，不重写任何界面。
+内置网站的完整版，通过 WebView 打开，不重写任何界面。简版只部署在网页端，App 的兼容入口会打开浏览器里的在线简版。
 
 ## 目录
 
 ```
 mobile/
-├─ sync-assets.ps1          # 把 ../docs 原样同步到 app/src/main/assets/site
+├─ sync-assets.ps1          # 从网页清单同步完整版到 app/src/main/assets/site
 └─ app/src/main/
    ├─ assets/site/          # 内置的网页（由脚本同步，勿手改）
    ├─ java/.../MainActivity.kt
@@ -28,6 +28,7 @@ mobile/
 改了 `docs/` 之后：
 
 ```powershell
+node tools/web-manifest.mjs --dry
 pwsh -File mobile/sync-assets.ps1
 ```
 
@@ -73,7 +74,7 @@ pwsh -File mobile/sync-assets.ps1
 
 | 文件 | 职责 |
 |---|---|
-| `UpdateChecker.kt` | 读版本信息（Pages → Supabase 回退）、版本比较、原生 M3 弹窗 |
+| `UpdateChecker.kt` | 读版本信息（HTTPS 自定义域名 → Supabase 回退）、版本比较、原生 M3 弹窗 |
 | `WebUpdater.kt` | 热更新：铺基线、比对哈希、增量下载、原子替换、最后写版本号 |
 | `ApkUpdater.kt` | 本体更新：三镜像下载 APK、交给系统安装器（FileProvider） |
 | `MainActivity.kt` | 开屏检查流程、进度弹窗、把 WebView 指向内部存储的网页 |
@@ -81,7 +82,7 @@ pwsh -File mobile/sync-assets.ps1
 ### 检查顺序
 
 1. 开屏先请求一次 `version.json`（**两个更新共用这一份版本信息**）；
-2. 优先 GitHub Pages，拉不到 → **回退 Supabase**（`app_web_release` / `app_web_manifest` / `app_releases`）；
+2. 优先通过自定义域名直接访问 HTTPS，不走会跳到 HTTP 的 `github.io` 旧地址；拉不到则 **回退 Supabase**（`app_web_release` / `app_releases`）；
 3. **两处都失败 → 开屏显示「网络连接失败」+ 重试按钮**，不进主界面；
 4. 有本体更新 → 先弹本体更新弹窗；处理完（更新/稍后）才轮到热更新弹窗；
 5. 两个都没更新 → 直接进主界面（静默）。
@@ -90,7 +91,7 @@ pwsh -File mobile/sync-assets.ps1
 
 - 首次启动把 APK 内置的 `assets/site` 复制到 `filesDir/site` 当基线，
   WebView 之后一直从那里加载（`WebViewAssetLoader` 映射 `/site/`），所以热更新不需要重装 APK；
-- 用 `manifest.json`（GitHub）或 `app_web_manifest`（Supabase）比对本地各文件哈希，**只下载变化的文件**；
+- 用 `manifest.json`（GitHub）或 `app_web_manifest`（Supabase）比对本地各文件哈希，**只下载变化的文件**，跳过网页端专属的 `simple/`；
 - 每个文件依次尝试：`gh.dpik.top` → `gh.llkk.cc` → 主站；
 - **原子性**：先下到 `filesDir/site.tmp` → 全部下载并逐个校验 sha256 → 才搬进正式目录 →
   **最后一步才写版本号**。任何一步失败都保持旧版原样，绝不出现"更了一半却显示最新"；

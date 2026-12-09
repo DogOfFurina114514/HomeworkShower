@@ -1,0 +1,16 @@
+<template data-holiday-page="rain-water">
+  <style>
+    [data-holiday-theme="rain-water"] { --festival-inset: min(3%, 24px); --festival-security-width: 505px; }
+    .f-eaves { display: grid; grid-template-columns: 56px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px 15px; color: #193f4a; background: #d0ecec; border-block-start: 6px solid #6295a1; }
+    .f-eaves .f-runoff { height: 56px; background: repeating-linear-gradient(103deg, transparent 0 10px, #4798a6 10px 11px, transparent 11px 17px); opacity: calc(var(--festival-runoff, 55) * .01); }
+    .f-rain-control { padding: 8px 14px; color: var(--holiday-accent); }
+    [data-holiday-theme="rain-water"] .security { border-inline-end: 3px solid var(--holiday-rule); }
+  </style>
+  <section class="f-eaves" data-holiday-area="lead">
+    <figure class="f-runoff" aria-hidden="true"></figure>
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+  </section>
+  <footer class="f-rain-control" data-holiday-area="foot">
+    <label>檐雨浓淡 <input type="range" min="10" max="100" value="55" data-holiday-range="runoff"></label>
+  </footer>
+</template>

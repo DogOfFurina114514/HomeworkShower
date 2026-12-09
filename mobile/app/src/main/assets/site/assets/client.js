@@ -417,7 +417,7 @@
 
   function fitTopbar() {
     const bar = document.querySelector(".topbar");
-    if (!bar) return;
+    if (!bar || bar.matches(".status-topbar, .topbar--history")) return;
     const controls = bar.querySelector(".topbar__controls");
     if (!controls) return;
 
@@ -504,7 +504,7 @@
    */
   function tuneBoardBottomGutter() {
     const frame = document.querySelector("body > m3e-theme");
-    const board = frame && frame.querySelector(":scope > main");
+    const board = frame?.querySelector("#board") || frame?.querySelector(":scope > main");
     if (!board) return;
 
     const base = 24; // 与 .homework-board 原本的上下内边距一致
@@ -525,13 +525,18 @@
     if (board.style.paddingBottom !== next) board.style.paddingBottom = next;
   }
 
+  function pageModalOpen() {
+    return document.querySelector(
+      "m3e-dialog[open], dialog[open], .lightbox:not([hidden]), :is(m3e-datepicker, m3e-timepicker):is(:popover-open)"
+    ) !== null;
+  }
+
   function setupLicenseFooterDrawer() {
     const footer = document.querySelector("body > .license-footer");
     const frame = document.querySelector("body > m3e-theme");
     if (!footer || !frame) return;
 
-    // 观察这个元素的高度变化来重算余量与滚动条（main 里没有内容时它也会变）
-    const boardHost = frame.querySelector(":scope > main") || frame;
+    const boardHost = frame.querySelector("#holiday-stage") || frame.querySelector(":scope > main") || frame;
 
     // 由 JS 加类来启用抽屉布局（而不是 CSS :has）——
     // :has 在旧浏览器不支持时，框架不会变成滚动容器，
@@ -640,6 +645,7 @@
       el.addEventListener(
         "wheel",
         (event) => {
+          if (pageModalOpen()) return;
           if (handleWheel(event.deltaY, el)) event.preventDefault();
         },
         { passive: false }
@@ -663,6 +669,7 @@
       el.addEventListener(
         "touchmove",
         (event) => {
+          if (pageModalOpen()) return;
           if (animating) {
             event.preventDefault();
             return;
@@ -682,7 +689,24 @@
 
     /* ------------------------------------------------- 尺寸变化 */
 
-    frame.addEventListener("scroll", updateScrollbar, { passive: true });
+    let dialogScrollTop = null;
+    const hasOpenDialog = () => Array.from(document.querySelectorAll("m3e-dialog")).some((dialog) => dialog.open);
+    document.addEventListener("opening", (event) => {
+      if (event.target.tagName === "M3E-DIALOG" && !hasOpenDialog()) dialogScrollTop = frame.scrollTop;
+    }, true);
+    document.addEventListener("closed", (event) => {
+      if (event.target.tagName !== "M3E-DIALOG" || dialogScrollTop === null) return;
+      frame.scrollTop = dialogScrollTop;
+      if (!hasOpenDialog()) dialogScrollTop = null;
+    }, true);
+    frame.addEventListener("scroll", () => {
+      if (dialogScrollTop !== null && hasOpenDialog()) {
+        // Native modal focus can scroll an overflow-hidden ancestor programmatically.
+        const position = Math.min(dialogScrollTop, frame.scrollHeight - frame.clientHeight);
+        if (frame.scrollTop !== position) frame.scrollTop = position;
+      }
+      updateScrollbar();
+    }, { passive: true });
     footer.addEventListener("scroll", updateScrollbar, { passive: true });
     window.addEventListener("resize", () => {
       // 底栏 max-height 是 70vh，视口变化时它的高度也会变，位移量得重算
@@ -699,12 +723,24 @@
       tuneBoardBottomGutter();
       updateScrollbar();
     };
+    let relayoutFrame = 0;
+    const queueRelayout = () => {
+      if (relayoutFrame) return;
+      // Updating the gutter also resizes the observed stage.
+      relayoutFrame = requestAnimationFrame(() => {
+        relayoutFrame = 0;
+        relayout();
+      });
+    };
     if ("ResizeObserver" in window) {
-      new ResizeObserver(relayout).observe(boardHost || frame);
+      new ResizeObserver(queueRelayout).observe(boardHost);
     }
     if ("MutationObserver" in window) {
       // 卡片被移除时框架高度未必变（padding 补上了），但内容底部会变
-      new MutationObserver(relayout).observe(boardHost || frame, {
+      new MutationObserver((changes) => {
+        // The fixed-size log can update several times a second without moving the board.
+        if (changes.some(({ target }) => !target.matches?.("[data-holiday-code-log]"))) queueRelayout();
+      }).observe(boardHost, {
         childList: true,
         subtree: true,
       });
@@ -727,6 +763,14 @@
     // 所以内容一变就要重算。只盯 childList、不盯 attributes ——
     // 否则我们自己写 zoom 就会触发回调，来回打转。
     const bar = document.querySelector(".topbar");
+    if (bar && "ResizeObserver" in window) {
+      let width = bar.clientWidth;
+      new ResizeObserver(() => {
+        if (bar.clientWidth === width) return;
+        width = bar.clientWidth;
+        queueTopbarFit();
+      }).observe(bar);
+    }
     if (bar && "MutationObserver" in window) {
       new MutationObserver(queueTopbarFit).observe(bar, {
         childList: true,
@@ -735,6 +779,31 @@
     }
     // 字体加载完宽度会变，补一枪
     if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueTopbarFit);
+  }
+
+  function bindPickerField(field) {
+    const input = field.querySelector("input");
+    const trigger = field.querySelector('m3e-icon-button[slot="suffix"]');
+    if (!input || !trigger) return;
+
+    function openPicker() {
+      // Wait for the picker's outside-click handler to finish processing the original click.
+      window.setTimeout(() => {
+        if (!trigger.disabled && !input.matches(":disabled")) trigger.click();
+      }, 0);
+    }
+
+    field.addEventListener("click", (event) => {
+      if (event.composedPath().includes(trigger)) return;
+      event.preventDefault(); // Prevent a label click from also dispatching a click on the input.
+      event.stopPropagation();
+      openPicker();
+    });
+    input.addEventListener("keydown", (event) => {
+      if (!["Enter", " ", "ArrowDown"].includes(event.key)) return;
+      event.preventDefault();
+      openPicker();
+    });
   }
 
   if (document.readyState === "loading") {
@@ -765,6 +834,7 @@
     sanitizeHtml,
     escapeHtml,
     openMailto,
+    bindPickerField,
     describeAuthError,
     pageUrl,
     roleLabel: (role) => ROLE_LABELS[role] || role,
@@ -806,6 +876,16 @@
   document.addEventListener("pointerdown", blockBackdropClose, true);
   document.addEventListener("mousedown", blockBackdropClose, true);
   document.addEventListener("click", blockBackdropClose, true);
+  // Escape should close the open dropdown without also closing its dialog.
+  document.addEventListener("keydown", (event) => {
+    if (event.key !== "Escape") return;
+    const select = event.composedPath().find((node) => node.matches?.("m3e-dialog m3e-select[aria-expanded='true']"));
+    const panel = select && document.getElementById(select.getAttribute("aria-controls"));
+    if (!panel?.matches("m3e-option-panel")) return;
+    event.preventDefault();
+    panel.hide();
+  }, true);
+
 })();
 
 

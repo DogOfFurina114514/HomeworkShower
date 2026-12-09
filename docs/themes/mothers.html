@@ -1,0 +1,20 @@
+<template data-holiday-page="mothers">
+  <style>
+    [data-holiday-theme="mothers"] {
+      --festival-wide-tracks: minmax(0, 1fr) minmax(0, 215px);
+      --festival-wide-areas: "lead lead" "login aside" "news aside" "summary aside" "work work" "foot foot";
+      --festival-security-width: 540px;
+    }
+    .f-petal-note { padding: 14px 18px; background: #eddee8; color: #432b3a; }
+    .f-petal-note blockquote { font-family: KaiTi, serif; font-size: 16px; }
+    .f-herbarium { display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 10px; padding: 12px 16px; color: var(--holiday-accent); background: var(--holiday-sheet); border-inline-start: 3px double; }
+    .f-herbarium [data-holiday-icon] { --festival-icon-size: 38px; }
+    [data-holiday-theme="mothers"] .security { padding-inline-start: 24px; border-inline-start: 1px solid var(--holiday-rule); }
+  </style>
+  <article class="f-petal-note" data-holiday-area="lead">
+    <h2 data-holiday-title></h2><blockquote data-holiday-greeting></blockquote>
+  </article>
+  <figure class="f-herbarium" data-holiday-area="aside">
+    <span data-holiday-icon></span><figcaption>夹在书页里的一枝花</figcaption>
+  </figure>
+</template>

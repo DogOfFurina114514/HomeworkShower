@@ -1,0 +1,17 @@
+<template data-holiday-page="end-of-heat">
+  <style>
+    [data-holiday-theme="end-of-heat"] { --festival-auth-width: 715px; --festival-security-width: 600px; }
+    .f-cool-front { display: flex; flex-wrap: wrap; gap: 9px 18px; align-items: center; justify-content: space-between; padding: 16px 20px; color: #e6f0ed; background: #31535a; }
+    .f-cool-front p { margin-block-start: 4px; }
+    .f-sunset-line { padding: 7px 19px; color: #493c2e; background: #ead4a2; border-block-end: 2px dashed #5b827d; }
+    [data-festival-cool] .f-sunset-line { background: #d1e7e3; }
+    .f-sunset-line b:last-child, [data-festival-cool] .f-sunset-line b:first-child { display: none; }
+    [data-festival-cool] .f-sunset-line b:last-child { display: inline; }
+    [data-holiday-theme="end-of-heat"] .security .auth__card:last-child { border-block-end: 4px double var(--holiday-rule); }
+  </style>
+  <header class="f-cool-front" data-holiday-area="lead">
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+    <button type="button" class="festival-action" aria-pressed="false" data-holiday-toggle="cool">换晚景</button>
+  </header>
+  <p class="f-sunset-line" data-holiday-area="aside"><b>日未落，暑意还有一线。</b><b>晚风来，窗边已经凉了。</b></p>
+</template>

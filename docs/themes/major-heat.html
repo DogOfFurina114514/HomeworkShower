@@ -1,0 +1,15 @@
+<template data-holiday-page="major-heat">
+  <style>
+    [data-holiday-theme="major-heat"] { --festival-inset: 8px; --festival-security-width: 650px; }
+    .f-midday-court { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 10px 14px; padding: 15px 18px; margin-block-start: 8px; background: #ffdfa1; color: #583625; border-block-end: 7px solid #d3824a; }
+    .f-midday-court .f-awning { grid-column: 1 / -1; height: 12px; background: repeating-linear-gradient(90deg, #b54e3f 0 16px, #f8ede1 16px 32px); }
+    [data-festival-shade] .f-midday-court { background: #d0e7d7; color: #243c33; border-block-end-color: #669784; }
+    [data-holiday-theme="major-heat"] .security .auth__card { border-inline-end: 5px solid var(--holiday-accent); }
+    @media (max-width: 380px) { .f-midday-court { grid-template-columns: minmax(0, 1fr); } .f-midday-court button { justify-self: start; } }
+  </style>
+  <article class="f-midday-court" data-holiday-area="lead">
+    <div class="f-awning" aria-hidden="true"></div>
+    <div><h2 data-holiday-title></h2><p data-holiday-greeting></p></div>
+    <button type="button" class="festival-action" data-holiday-toggle="shade" aria-pressed="false">遮阳</button>
+  </article>
+</template>
