@@ -318,13 +318,13 @@
   function topbar(options) {
     options = options || {};
     var current = session();
-    var html = '<header class="topbar"><h1>' + escapeHtml(options.title || config.siteName || "作业") +
-      '</h1><div class="controls">';
-    // 网站状态：全局入口，所有页面都显示（除非显式传 hideStatus: true），放在最左，新标签页打开
+    var html = '<header class="topbar' + (options.hideStatus ? '' : ' status-topbar') +
+      '"><h1 class="topbar__title">' + escapeHtml(options.title || config.siteName || "作业") + "</h1>";
     if (!options.hideStatus) {
-      html += '<a class="pill" href="' + STATUS_PAGE_URL + '" target="_blank" rel="noopener">' +
-        icon("status", 18) + "网站状态</a>";
+      html += '<a class="pill" data-status-control href="' + STATUS_PAGE_URL + '" target="_blank" rel="noopener">' +
+        icon("status", 18) + '<span data-status-badge>网站状态</span></a>';
     }
+    html += '<div class="controls" data-status-actions>';
     if (options.datePicker) {
       html += '<label class="datewrap">' + icon("calendar", 18) + "<span>发布日期</span>" +
         '<input type="date" id="date-picker" /></label>';
@@ -1125,7 +1125,7 @@
   /* ------------------------------------------------------ 页面：时光机 */
 
   function pageTimemachine() {
-    topbar({ title: (config.siteName || "作业") + " · 时光机", datePicker: true, back: "./" });
+    topbar({ title: (config.siteName || "作业") + " · 时光机", datePicker: true, hideStatus: true, back: "./" });
     if (!session()) return void (location.href = pageUrl("login"));
 
     var picker = $("date-picker");

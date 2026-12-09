@@ -417,7 +417,7 @@
 
   function fitTopbar() {
     const bar = document.querySelector(".topbar");
-    if (!bar) return;
+    if (!bar || bar.classList.contains("status-topbar")) return;
     const controls = bar.querySelector(".topbar__controls");
     if (!controls) return;
 

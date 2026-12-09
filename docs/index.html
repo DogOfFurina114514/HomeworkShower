@@ -43,8 +43,9 @@
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>作业</title>
-    <link rel="stylesheet" href="assets/app.css?v106" />
-    <link rel="icon" href="assets/icon.svg?v106" type="image/svg+xml" />
+    <link rel="stylesheet" href="assets/app.css?v107" />
+    <link rel="stylesheet" href="assets/status-widget.css?v107" />
+    <link rel="icon" href="assets/icon.svg?v107" type="image/svg+xml" />
     <style>
       /* 状态条：错误红条 + 右侧「前往状态页」按钮（仅数据访问失败时由脚本显示） */
       .hs-status-row { display: flex; align-items: center; gap: 12px; padding: 16px 20px 0; }
@@ -119,32 +120,33 @@
         }
       })();
     </script>
-    <script src="vendor/m3e.js?v106" defer></script>
-    <script src="vendor/supabase.js?v106" defer></script>
-    <script src="assets/config.js?v106" defer></script>
-    <script src="assets/client.js?v106" defer></script>
-    <script src="assets/board.js?v106" defer></script>
+    <script src="vendor/m3e.js?v107" defer></script>
+    <script src="vendor/supabase.js?v107" defer></script>
+    <script src="assets/config.js?v107" defer></script>
+    <script src="assets/client.js?v107" defer></script>
+    <script src="assets/board.js?v107" defer></script>
+    <script src="assets/status-widget.js?v107" defer></script>
   </head>
 
   <body>
     <m3e-theme color="#22D1EC" scheme="auto" motion="expressive" strong-focus>
-      <header class="topbar">
+      <header class="topbar status-topbar">
         <m3e-heading class="topbar__title" variant="title" size="large" level="1" id="site-title">作业</m3e-heading>
-        <div class="topbar__controls">
-          <!-- 网站状态：自绘圆形勾图标，新标签页打开 -->
-          <m3e-button
-            variant="tonal"
-            id="status-button"
-            onclick="window.open('https://statuspage.flashcat.cloud/homeworkshower', '_blank', 'noopener')"
-          >
-            <svg slot="icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-              <path
-                fill="currentColor"
-                d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 5-5 1.4 1.4-6.4 6.4Z"
-              />
-            </svg>
-            网站状态
-          </m3e-button>
+        <m3e-button
+          variant="tonal"
+          id="status-button"
+          data-status-control
+          onclick="window.open('https://statuspage.flashcat.cloud/homeworkshower', '_blank', 'noopener')"
+        >
+          <svg slot="icon" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+            <path
+              fill="currentColor"
+              d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1.2 14.2-3.6-3.6 1.4-1.4 2.2 2.2 5-5 1.4 1.4-6.4 6.4Z"
+            />
+          </svg>
+          <span data-status-badge>网站状态</span>
+        </m3e-button>
+        <div class="topbar__controls" data-status-actions>
           <m3e-button variant="tonal" id="timemachine-button">
             <m3e-icon variant="outlined" slot="icon" name="schedule"></m3e-icon>
             时光机
