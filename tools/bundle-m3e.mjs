@@ -16,7 +16,25 @@ function replaceStyle(source, before, after, occurrences = 1) {
   return source.replaceAll(before, after);
 }
 
+const base = {
+  platform: "browser",
+  format: "iife",
+  bundle: true,
+  logLimit: 5,
+  minify: true,
+  target: "es2022",
+  legalComments: "inline",
+};
+
 await build({
+  ...base,
+  stdin: { contents: 'import "@m3e/web/loading-indicator";', resolveDir: dependencies },
+  outfile: join(vendor, "m3e-loader.js"),
+  banner: { js: "/* M3E: @m3e/web/loading-indicator (see LICENSE.m3e.txt). */" },
+});
+
+await build({
+  ...base,
   stdin: {
     contents: `
       import { M3eSnackbar } from "@m3e/web/all";
@@ -26,9 +44,6 @@ await build({
     resolveDir: dependencies,
   },
   outfile: join(vendor, "m3e.js"),
-  platform: "browser",
-  format: "iife",
-  bundle: true,
   // The all-in-one bundle owns the registry used by its m3e-icon element.
   alias: { "@m3e/web/icon": require.resolve("@m3e/web/all") },
   plugins: [{
@@ -51,14 +66,49 @@ await build({
         source = replaceStyle(source,
           ".touch { position: absolute; height: 48px; width: 48px; margin: auto; } td",
           `.touch { position: absolute; height: ${rowHeight}; width: ${cellWidth}; margin: auto; } td`);
+        // Skipped or canceled CSS transitions must not leave the calendar waiting forever.
+        for (const index of [0, 2]) {
+          source = replaceStyle(source, `views[${index}].addEventListener("transitionend", () => {`,
+            `hsAfterCalendarSlide(views[${index}], () => {`);
+        }
+        source = replaceStyle(source, '      }, {\n        once: true\n      });\n    }), "f");',
+          '      });\n    }), "f");', 2);
+        for (const [step, direction] of [[-1, "-"], [1, "+"]]) {
+          const originalMonthStep = `      activeDate.setMonth(this._activeDate.getMonth() ${direction} 1);
+      while (activeDate.getMonth() === this._activeDate.getMonth()) {
+        activeDate.setDate(activeDate.getDate() ${direction} 1);
+      }`;
+          source = replaceStyle(source, originalMonthStep, `      hsStepCalendarMonth(activeDate, ${step});`);
+        }
+        source += `
+          function hsStepCalendarMonth(date, offset) {
+            const day = date.getDate();
+            date.setDate(1);
+            date.setMonth(date.getMonth() + offset);
+            const end = new Date(date);
+            end.setMonth(date.getMonth() + 1, 0);
+            date.setDate(Math.min(day, end.getDate()));
+          }
+
+          function hsAfterCalendarSlide(view, apply) {
+            // Wait until the caller has updated the classes before reading transitions.
+            Promise.resolve().then(() => {
+              const slides = (view.getAnimations?.() ?? []).filter(animation => "transitionProperty" in animation);
+              if (!slides.length) { apply(); return; }
+              let pending = true;
+              const finish = () => { if (pending) { pending = false; apply(); } };
+              const timeout = setTimeout(finish, 600);
+              Promise.allSettled(slides.map(animation => animation.finished)).then(() => {
+                clearTimeout(timeout);
+                finish();
+              });
+            });
+          }
+        `;
         return { contents: source };
       });
     },
   }],
-  logLimit: 5,
-  minify: true,
-  target: "es2022",
-  legalComments: "inline",
   banner: { js: "/* M3E: @m3e/web/all and @m3e/icons/outlined (see LICENSE.m3e.txt). */" },
 });
 await copyFile(join(dependencies, "node_modules/@m3e/web/LICENSE"), join(vendor, "LICENSE.m3e.txt"));

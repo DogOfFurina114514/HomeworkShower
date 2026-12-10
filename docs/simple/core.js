@@ -414,7 +414,7 @@
     frame.id = "simple-frame";
     var body = document.body;
     Array.prototype.slice.call(body.children).forEach(function (node) {
-      if (!node.matches("script,style,.fab,.fabmenu,.backdrop,.holiday-atmosphere")) frame.appendChild(node);
+      if (!node.matches("script,style,.fab,.fabmenu,.backdrop,.holiday-atmosphere,#hs-splash")) frame.appendChild(node);
     });
     body.insertBefore(frame, body.firstChild);
     body.classList.add("simple-footer-drawer");
@@ -1057,11 +1057,13 @@
           // 权限只看角色，过不过期是逐条判定的
           manage = canEdit();
           var editable = rows.filter(function (row) { return !isRowExpired(row); }).length;
-          var detail = !manage ? "" : !boardHistory ? " · 点击作业可修改或删除" :
+          var detail = !manage || !rows.length ? "" : !boardHistory ? " · 点击作业可修改或删除" :
             editable ? " · " + editable + " 条未过期可修改" : " · 这一天的作业都已过期";
           message(formatDate(date) + " · 共 " + rows.length + " 条作业" + detail, false, "summary");
           paintBoard();
-          return contents.readAttachments(rows.map(function (row) { return Number(row.id); })).then(function (data) {
+          var attachments = contents.readAttachments(rows.map(function (row) { return Number(row.id); }));
+          if (window.hsBoot && window.hsBoot.active) attachments = window.hsBoot.limit(attachments, 15000);
+          return attachments.then(function (data) {
             if (ticket !== loadTicket) return;
             attachmentGroups = data;
             Array.prototype.forEach.call($("board").querySelectorAll(".item[data-id] .simple-attachments"), function (host) {
@@ -1348,7 +1350,9 @@
   function loadAnnouncements() {
     injectAnnouncementStyle();
     var bar = ensureAnnouncementBar();
-    return api("rpc/list_announcements", { method: "POST", body: {} })
+    var request = api("rpc/list_announcements", { method: "POST", body: {} });
+    if (window.hsBoot && window.hsBoot.active) request = window.hsBoot.limit(request, 15000);
+    return request
       .then(function (rows) {
         announcements = rows || [];
         renderAnnouncements(bar);
@@ -1598,9 +1602,7 @@
     fab(exportJson);
     bindBoard();
     bindAnnouncementBar();
-    loadAnnouncements();
-
-    loadLatest();
+    var ready = Promise.all([loadAnnouncements(), loadLatest()]);
 
     window.setInterval(function () {
       refreshProfile().then(function () {
@@ -1614,6 +1616,7 @@
         }
       });
     }, 30000);
+    return ready;
   }
 
   /* ------------------------------------------------------ 页面：时光机 */
@@ -1627,17 +1630,8 @@
     bindAccount();
     bindBoard();
     bindAnnouncementBar();
-    loadAnnouncements();
+    var announcementsReady = loadAnnouncements();
     message("请选择一个日期");
-
-    api("publish_batches?select=published_on&order=published_on.desc&limit=400")
-      .then(function (batches) {
-        var dates = batches.map(function (row) { return row.published_on; });
-        if (!dates.length) return void message("还没有发布过作业。");
-        picker.min = dates[dates.length - 1];
-        picker.max = dates[0];
-      })
-      .catch(function (error) { message("读取发布记录失败：" + error.message, true); });
 
     var wrap = picker.parentNode;
     if (wrap) {
@@ -1656,11 +1650,13 @@
     picker.onchange = function () {
       var date = picker.value;
       if (window.hsHolidays) window.hsHolidays.setBoardDate(date);
+      $("board").textContent = "";
       loadDay(date);
       if (!date) {
         return void message("请选择一个日期");
       }
     };
+    return announcementsReady;
   }
 
   /* -------------------------------------------------- 页面：登录注册 */
@@ -2067,7 +2063,7 @@
     if (!session()) return void location.replace(pageUrl("login"));
     if (!profile) return management.status("暂时无法确认你的身份。", true, function () { location.reload(); });
     if (!isPublisher()) return management.status("只有发布者可以管理节日。", true);
-    management.mount(function () {
+    return management.mount(function () {
       var current = session();
       return current && current.accessToken;
     });
@@ -2088,7 +2084,7 @@
       auth: pageAuth
     };
     var redirect = page === "auth" || page === "security" ? acceptEmailSession() : Promise.resolve(false);
-    redirect.then(function (verified) { return refreshProfile().then(function () { return verified; }); }).then(function (verified) {
+    return redirect.then(function (verified) { return refreshProfile().then(function () { return verified; }); }).then(function (verified) {
       if (profile && profile.banned && page !== "auth") {
         location.replace("../ban");
         return;
@@ -2109,8 +2105,9 @@
           })
           .catch(function () {});
       }
-      (pages[page] || pageIndex)(verified);
+      var ready = (pages[page] || pageIndex)(verified);
       setupLicenseFooter();
+      return ready;
     });
   }
 

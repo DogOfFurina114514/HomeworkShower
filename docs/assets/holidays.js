@@ -283,8 +283,12 @@
   }
 
   function resolveEvents(timestamp, rows, preference, day) {
+    var dayStart = day ? Date.parse(day + "T00:00:00+08:00") : NaN;
     var exams = rows.filter(function (row) {
-      return Date.parse(row.starts_at) <= timestamp && timestamp < Date.parse(row.ends_at);
+      var start = Date.parse(row.starts_at), end = Date.parse(row.ends_at);
+      return day
+        ? start < dayStart + DAY_MS && dayStart < end
+        : start <= timestamp && timestamp < end;
     }).map(function (row) {
       var item = event(exam.id, row.name, row.greeting, exam.seed, exam.ink, exam.night, exam.icon);
       item.startsAt = row.starts_at;
@@ -685,7 +689,7 @@
     renderBanner(banner, events);
     var lookup = ++pageGeneration;
     if (!id || !pageSource || !window.fetch || !window.DOMParser) return;
-    getPage(id).then(function (template) {
+    return getPage(id).then(function (template) {
       if (lookup === pageGeneration) mountedPage = installPage(template, banner, events);
     }).catch(function () { /* Keep the built-in fallback if a theme file isn't available. */ });
   }
@@ -718,24 +722,33 @@
       style.removeProperty("--holiday-night");
     }
     renderAtmosphere(lead);
-    renderPage(banner, events);
+    var pageReady = renderPage(banner, events);
+    if (!lead || !pageSource || !window.hsBoot || !window.hsBoot.active) return pageReady;
+    var texture = new Image();
+    var textureReady = new Promise(function (resolve) {
+      texture.onload = texture.onerror = resolve;
+      texture.src = pageSource[1] + "assets/holiday-patterns.svg#" + lead.id;
+    }).then(function () {
+      if (texture.decode) return texture.decode().catch(function () {});
+    });
+    return Promise.all([pageReady, textureReady]);
   }
 
-  var mounted = false;
+  var initialTheme;
 
   function mount() {
-    if (mounted) return;
-    mounted = true;
+    if (initialTheme) return initialTheme;
     var banner = document.getElementById("holiday-banner");
     bindPreference(document.getElementById("holiday-theme-select"));
-    var rows = [], timer, generation = 0, nextStart = 0, paintKey;
+    var rows = [], timer, generation = 0, nextStart = 0, paintKey, paintReady;
+    var firstPaintPending = Boolean(window.hsBoot && window.hsBoot.active);
 
     function paint() {
       var now = Date.now();
       var events = resolveEvents(now, rows, preference, boardDate);
       var key = JSON.stringify([preference, events]);
       if (key !== paintKey) {
-        render(banner, events);
+        paintReady = render(banner, events);
         paintKey = key;
       }
 
@@ -750,20 +763,27 @@
         paint();
         if (nextStart && nextStart <= Date.now()) refresh();
       }, boundary - now + 10);
+      return paintReady;
     }
 
-    function refresh() {
-      paint();
-      if (!window.fetch || !window.HOMEWORK_SHOWER_CONFIG) return;
+    function refresh(initial) {
+      if (initial !== true) {
+        // Foreground and online events must not supersede the startup lookup.
+        if (firstPaintPending) return initialTheme;
+        paint();
+      }
+      if (!window.fetch || !window.HOMEWORK_SHOWER_CONFIG) return Promise.resolve(paint());
       var lookup = ++generation;
       // Built-ins still work if the network or the optional exam migration is unavailable.
-      fetchJson("rpc/current_exam_holidays", "GET")
+      var request = fetchJson("rpc/current_exam_holidays", "GET");
+      if (initial === true && window.hsBoot) request = window.hsBoot.limit(request, 6500);
+      return request
         .then(function (data) {
-          if (lookup !== generation) return;
-          rows = data.active;
+          if (lookup !== generation) return paintReady;
+          rows = Array.isArray(data.active) ? data.active : [];
           nextStart = data.next_start ? Date.parse(data.next_start) : 0;
-          paint();
-        }).catch(function () {});
+          return paint();
+        }, function () { return paint(); });
     }
 
     document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
@@ -775,7 +795,15 @@
       if (e.key === PREFERENCE_KEY || e.key === null) { readPreference(); paint(); }
     });
     window.setInterval(function () { if (!document.hidden) refresh(); }, 60000);
-    refresh();
+    initialTheme = refresh(true);
+    if (firstPaintPending) initialTheme = initialTheme.then(function waitForCurrentPaint() {
+      var ready = paintReady;
+      return Promise.resolve(ready).then(function () {
+        if (ready !== paintReady) return waitForCurrentPaint();
+        firstPaintPending = false;
+      });
+    });
+    return initialTheme;
   }
 
   window.hsHolidays = {
@@ -784,7 +812,7 @@
     request: request
   };
 
-  if (typeof document !== "undefined") {
+  if (typeof document !== "undefined" && !window.hsBoot) {
     if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", mount);
     else mount();
   }

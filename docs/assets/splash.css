@@ -1,0 +1,75 @@
+#hs-splash {
+  position: fixed;
+  z-index: 2147483647;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  inset: 0;
+  box-sizing: border-box;
+  display: grid;
+  grid-template-rows: auto 1fr;
+  padding: 20px 22px 16px;
+  padding: max(20px, env(safe-area-inset-top)) 22px max(16px, env(safe-area-inset-bottom));
+  visibility: visible;
+  background: #fff;
+  color: var(--hs-splash-accent);
+  font: 18px/1.4 system-ui, sans-serif;
+  --hs-splash-accent: #006877;
+  transition: color 320ms ease-in-out, opacity 150ms ease-out;
+}
+
+#hs-splash[hidden],
+#hs-splash [hidden] {
+  display: none !important;
+}
+
+#hs-splash [role="status"] {
+  color: #171d1e;
+}
+
+.hs-splash__title {
+  font-size: 24px;
+  font-weight: 700;
+}
+
+.hs-splash__center {
+  display: grid;
+  justify-items: center;
+  align-content: center;
+  gap: 18px;
+  padding: 0 6px 24px;
+  text-align: center;
+}
+
+.hs-splash__indicator {
+  display: grid;
+  place-items: center;
+  inline-size: 56px;
+  block-size: 56px;
+}
+
+#hs-splash m3e-loading-indicator {
+  --m3e-loading-indicator-active-indicator-size: 38px;
+  --m3e-loading-indicator-active-indicator-color: currentColor;
+}
+
+.hs-splash__retry {
+  min-height: 44px;
+  padding: 0 22px;
+  border: 0;
+  border-radius: 22px;
+  background: #006877;
+  color: #fff;
+  font: inherit;
+  cursor: pointer;
+}
+
+#hs-splash.is-done {
+  pointer-events: none;
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #hs-splash { transition: none; }
+}

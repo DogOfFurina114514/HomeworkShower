@@ -79,7 +79,7 @@ test("exam overrides every preference for exactly its multi-day period", () => {
   assert.deepEqual(get(ends_at, "auto"), []);
 });
 
-test("a chosen calendar day drives auto but not manual preferences or active exams", () => {
+test("a chosen day does not inherit a live exam on another day", () => {
   const now = Date.parse("2026-12-09T01:00:00Z");
   const day = "2026-10-24";
   const ids = (pref, rows = []) => Array.from(holidays.resolveEvents(now, rows, pref, day), (item) => item.id);
@@ -87,7 +87,16 @@ test("a chosen calendar day drives auto but not manual preferences or active exa
   assert.deepEqual(ids("default"), []);
   assert.deepEqual(ids("christmas"), ["christmas"]);
   assert.deepEqual(Array.from(holidays.resolveEvents(now, [], "minor-snow"), (item) => item.id), ["minor-snow"]);
-  assert.deepEqual(ids("auto", [{ starts_at: "2026-12-08T09:00:00Z", ends_at: "2026-12-09T05:00:00Z" }]), ["exam"]);
+  assert.deepEqual(ids("auto", [{ starts_at: "2026-12-08T09:00:00Z", ends_at: "2026-12-09T05:00:00Z" }]), ["programmers-1024"]);
+});
+
+test("a selected exam day matches the exam's Beijing calendar range", () => {
+  const now = Date.parse("2026-10-24T03:00:00Z");
+  const rows = [{ starts_at: "2026-10-23T15:00:00Z", ends_at: "2026-10-24T16:00:00Z" }];
+  const ids = (day, pref) => Array.from(holidays.resolveEvents(now, rows, pref, day), (item) => item.id);
+  assert.deepEqual(ids("2026-10-23", "default"), ["exam"]);
+  assert.deepEqual(ids("2026-10-24", "auto"), ["exam"]);
+  assert.deepEqual(ids("2026-10-25", "default"), []);
 });
 
 test("coincident built-ins follow the category priority, even when looking back", () => {

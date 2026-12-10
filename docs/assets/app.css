@@ -101,11 +101,6 @@ m3e-snackbar::backdrop {
   background: transparent !important;
 }
 
-/* 启动遮罩：组件就绪后由页面脚本撤掉 */
-html.hs-booting body {
-  visibility: hidden;
-}
-
 /* ------------------------------------------------- 2. 顶栏与个人中心 */
 
 .topbar {
@@ -138,12 +133,27 @@ html.hs-booting body {
   flex-wrap: wrap;
 }
 
-.account__panel {
+.account__tray {
   position: absolute;
   inset-inline-end: var(--topbar-side);
   inset-block-start: calc(100% + var(--topbar-border));
   z-index: 25;
   inline-size: min(320px, calc(100% - 2 * var(--topbar-side)));
+  visibility: hidden;
+  pointer-events: none;
+  clip-path: inset(0 -24px -32px);
+}
+
+.account__tray:is(.is-open, .is-closing) {
+  visibility: inherit;
+}
+
+.account__tray.is-open {
+  pointer-events: auto;
+}
+
+.account__panel {
+  max-block-size: calc(100vh - var(--account-top, 0px) - 8px);
   max-block-size: calc(100dvh - var(--account-top, 0px) - max(8px, env(safe-area-inset-bottom)));
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -154,28 +164,31 @@ html.hs-booting body {
   border-radius: 0 0 16px 16px;
   background: var(--md-sys-color-surface-container-high, #e3e9eb);
   box-shadow: 0 8px 24px rgb(0 0 0 / 18%);
-  clip-path: inset(0 -24px -32px);
+  transform: translateY(-100%);
+  will-change: transform;
 }
 
-.account__panel:not([hidden]) {
+.account__tray.is-open > .account__panel {
+  transform: translateY(0);
   animation: hs-account-drop 240ms cubic-bezier(.2, 0, 0, 1);
 }
 
-.account__panel.is-closing {
+.account__tray.is-closing > .account__panel {
   animation: hs-account-retract 180ms cubic-bezier(.4, 0, 1, 1) both;
 }
 
 @keyframes hs-account-drop {
-  from { clip-path: inset(100% -24px -32px); transform: translateY(-100%); }
-  to { clip-path: inset(0 -24px -32px); transform: translateY(0); }
+  from { transform: translateY(-100%); }
+  to { transform: translateY(0); }
 }
 
 @keyframes hs-account-retract {
-  to { clip-path: inset(100% -24px -32px); transform: translateY(-100%); }
+  from { transform: translateY(0); }
+  to { transform: translateY(-100%); }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .account__panel:not([hidden]) {
+  .account__tray.is-open > .account__panel {
     animation: none;
   }
 }

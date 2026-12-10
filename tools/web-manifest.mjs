@@ -39,6 +39,7 @@ const versionInfo = JSON.parse(readFileSync(join(DOCS, "version.json"), "utf8"))
 const manifest = {
   version: versionInfo.webVersion,
   versionCode: versionInfo.webVersionCode,
+  assetVersion: versionInfo.assetVersion,
   entry: versionInfo.entry || "index.html",
   files: files,
 };

@@ -1,9 +1,10 @@
 {
-  "webVersion": "42",
-  "webVersionCode": 42,
-  "updatedAt": "2026-12-09",
+  "webVersion": "43",
+  "webVersionCode": 43,
+  "assetVersion": "v116",
+  "updatedAt": "2026-12-10",
   "entry": "index.html",
-  "webNote": "网页版本 42：47 套节日、节气及考试页面，时光机随日期换主题。考试日期必填，省略时刻时按北京时间 00:00–23:59。恢复完整 M3E 和图标，修复弹窗与窄屏日期选择。两个程序员节显示稀疏字符和实时日志，国际程序员节仅用二进制。简版补齐新建作业、附件、富文本、批量发布预览、账号验证和开源底栏。资源版本号 v111。",
+  "webNote": "网页热更新 43：开屏期间不滚动，完整版只显示 M3 加载动画，主题就绪后开屏颜色渐变至主题色，首屏内容就绪再显示；浏览器静态资源按哈希缓存及增量更新。时光机开放所有日期，修复换月卡住及当前考试主题覆盖所选日期的问题。个人中心从顶栏下沿流畅收放。资源版本号 v116。",
   "note": "webVersionCode 只增不减；它必须大于 App 内置的网页版本号才会触发热更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://gh.dpik.top/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",

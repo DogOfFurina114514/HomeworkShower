@@ -13,7 +13,6 @@
   const { client } = hs;
   const mode = document.body.dataset.boardMode === "date" ? "date" : "latest";
 
-  const datePicker = document.getElementById("date-picker");
   const latestButton = document.getElementById("latest-button");
   const boardEl = document.getElementById("board");
   const statusEl = document.getElementById("status");
@@ -35,6 +34,7 @@
   let canManage = false;
   let currentRows = [];
   let currentDate = "";
+  let dateRequest = 0;
 
   function todayString() {
     const now = new Date();
@@ -120,7 +120,11 @@
     // 已经在缓存里的不再重复取
     const missing = ids.filter((id) => !attachmentCache.has(String(id)));
     if (!missing.length) return;
-    const map = await fetchAttachmentsFor(missing);
+    const map = await fetchAttachmentsFor(missing).catch((error) => {
+      console.warn("[HomeworkShower] 读取附件失败：", error.message);
+      return null;
+    });
+    if (!map) return;
     for (const id of missing) {
       attachmentCache.set(String(id), map.get(String(id)) || []);
     }
@@ -195,18 +199,18 @@
 
     // 先把内容整块插进页面（还没分栏），藏起来量到版面稳定，再分栏、再显示。
     // 这样用户看到的永远是"排好了的结果"，不会先看到一版错的再跳一下。
-    const noAnimClass = skipEnterAnimation ? " masonry-columns--no-anim" : "";
+    const noAnimClass = skipEnterAnimation || window.hsBoot?.active ? " masonry-columns--no-anim" : "";
     boardEl.innerHTML = `<div class="masonry-columns${noAnimClass}">${sections.join("")}</div>`;
     const wrap = boardEl.querySelector(".masonry-columns");
     const token = ++renderToken;
     boardEl.classList.add("homework-board--measuring");
-    Promise.all([whenImagesSettled(wrap), whenLayoutStable(wrap)]).then(() => {
+    skipEnterAnimation = false;
+    return whenImagesSettled(wrap).then(() => whenLayoutStable(wrap)).then(() => {
       // 期间又渲染了一次，或者这块 DOM 已经被换掉，就交给新的那次去做
       if (token !== renderToken || !document.contains(wrap)) return;
       splitIntoColumns(wrap);
       boardEl.classList.remove("homework-board--measuring");
     });
-    skipEnterAnimation = false;
   }
 
   /**
@@ -286,7 +290,7 @@
           })
       )
     );
-    return Promise.race([all, new Promise((resolve) => window.setTimeout(resolve, 2000))]);
+    return window.hsBoot?.active ? all : Promise.race([all, new Promise((resolve) => window.setTimeout(resolve, 2000))]);
   }
 
   /**
@@ -517,17 +521,17 @@
         .limit(400),
       15000,
       "读取发布记录",
-    );
+    ).catch((error) => ({ error }));
     if (error) {
+      renderEmpty("发布记录加载失败");
       showStatus(`读取发布记录失败：${error.message}`, true);
-      hs.fatal(`读取发布记录失败：${error.message}`);
-      return [];
+      return null;
     }
     availableDates = (data || []).map((row) => row.published_on).filter(Boolean);
     return data || [];
   }
 
-  async function fetchDay(date) {
+  async function fetchDay(date, isCurrent = () => true) {
     const { data, error } = await hs.withTimeout(
       client
         .from("homeworks")
@@ -537,10 +541,12 @@
         .order("sort_order", { ascending: true }),
       15000,
       "读取作业",
-    );
+    ).catch((error) => ({ error }));
     if (error) {
-      showStatus(`加载失败：${error.message}`, true);
-      hs.fatal(`加载作业失败：${error.message}`);
+      if (isCurrent()) {
+        renderEmpty("作业加载失败");
+        showStatus(`加载失败：${error.message}`, true);
+      }
       return null;
     }
     return data || [];
@@ -574,10 +580,12 @@
         (canManage ? " · 点击作业可修改或删除" : ""),
     );
     await prefetchAttachments(pending);
-    renderBoard(pending);
+    return renderBoard(pending);
   }
 
   async function loadDate(date) {
+    const request = ++dateRequest;
+    const isCurrent = () => request === dateRequest;
     const dateInput = document.getElementById("date-input");
     if (dateInput) dateInput.value = date ? formatDateLabel(date) : "";
     const url = new URL(location.href);
@@ -587,24 +595,18 @@
     window.hsHolidays?.setBoardDate(date);
     currentDate = date;
     selectedId = null;
+    currentRows = [];
     if (!date) {
-      currentRows = [];
       showPickPrompt();
       return;
     }
 
-    if (!availableDates.includes(date)) {
-      currentRows = [];
-      renderEmpty("这一天没有作业记录");
-      showStatus(availableDates[0] ? `最近一次发布是 ${formatDateLabel(availableDates[0])}。` : "后端还没有任何作业记录。");
-      return;
-    }
-
-    showStatus("正在加载…");
-    const rows = await fetchDay(date);
+    renderEmpty("正在加载作业…");
+    showStatus("");
+    const rows = await fetchDay(date, isCurrent);
     if (!rows) return;
     await layoutReady();
-    if (date !== currentDate) return;
+    if (!isCurrent()) return;
     currentRows = rows;
     // 时光机也能改：只要这一天的作业还没过期（后端 RLS 与这里同一套判定）。
     // 已过期的行不带 homework-item--clickable，点了不会进选中态。
@@ -612,14 +614,14 @@
     const editableCount = rows.filter((row) => !isRowExpired(row)).length;
     showBoardSummary(
       `${formatDateLabel(date)} · 共 ${rows.length} 条作业` +
-        (canManage
+        (canManage && rows.length
           ? editableCount
             ? ` · ${editableCount} 条未过期可修改`
             : " · 这一天的作业都已过期"
           : ""),
     );
     await prefetchAttachments(rows);
-    if (date === currentDate) renderBoard(rows);
+    if (isCurrent()) return renderBoard(rows);
   }
 
   function setupDateField() {
@@ -627,33 +629,16 @@
     const picker = document.getElementById("date-picker");
     if (!dateField || !picker) return;
 
+    dateField.querySelector("input").disabled = false;
+    dateField.querySelector("m3e-icon-button").disabled = false;
     hs.bindPickerField(dateField);
 
     picker.addEventListener("change", () => {
       const picked = picker.date;
       const pad = (n) => String(n).padStart(2, "0");
-      void loadDate(picked ? `${picked.getFullYear()}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}` : "");
+      const year = picked ? String(picked.getFullYear()).padStart(4, "0") : "";
+      void loadDate(picked ? `${year}-${pad(picked.getMonth() + 1)}-${pad(picked.getDate())}` : "");
     });
-  }
-
-  /** 日期可用范围与黑名单：要等作业日期加载完才知道哪些日子有内容 */
-  function applyDateLimits(today) {
-    const picker = document.getElementById("date-picker");
-    if (!picker) return;
-    const toDate = (value) => new Date(`${value}T00:00:00`);
-    if (availableDates.length) {
-      picker.minDate = toDate(availableDates[availableDates.length - 1]);
-      picker.maxDate = toDate(availableDates[0] > today ? availableDates[0] : today);
-    } else {
-      picker.minDate = null;
-      picker.maxDate = null;
-    }
-    // 没有发布记录的日子直接在日历里禁掉
-    picker.blackoutDates = (date) => {
-      const pad = (n) => String(n).padStart(2, "0");
-      const key = `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}`;
-      return !availableDates.includes(key);
-    };
   }
 
   /**
@@ -1113,7 +1098,7 @@
       client.rpc("list_announcements"),
       15000,
       "读取公告",
-    );
+    ).catch((error) => ({ error }));
     if (error) {
       // 公告读失败不该挡住作业显示：记一条警告，公告栏留空
       if (window.console) console.warn("[HomeworkShower] 读取公告失败：", error.message);
@@ -1565,7 +1550,8 @@
     // 点击处理只依赖 announcements 与 profile，绑定本身与是否登录无关。
     openLightboxHook = openLightbox; // 函数声明，已提升到本函数顶部
     bindAnnouncementUi();
-    void loadAnnouncements();
+    const announcementsReady = loadAnnouncements();
+    window.hsBoot?.waitFor(announcementsReady);
 
     // 主界面未登录也能看；时光机必须登录
     let session = null;
@@ -1636,33 +1622,35 @@
       }
       const themeDialog = document.getElementById("holiday-theme-dialog");
       const accountBar = accountButton.closest(".topbar");
+      const accountTray = accountPanel.parentElement;
       let accountOpen = false;
+      let closeTimer;
       function sizeAccountPanel() {
-        if (accountPanel.hidden) return;
-        accountPanel.style.setProperty("--account-top", `${Math.max(0, accountBar.getBoundingClientRect().bottom)}px`);
+        accountTray.style.setProperty("--account-top", `${accountBar.offsetHeight}px`);
+      }
+      function finishClosing() {
+        if (!accountOpen) accountTray.classList.remove("is-closing");
       }
       function setAccountOpen(open) {
         if (open === accountOpen) return;
         accountOpen = open;
+        window.clearTimeout(closeTimer);
         accountButton.setAttribute("aria-expanded", String(open));
         accountPanel.inert = !open;
-        accountPanel.classList.toggle("is-closing", !open);
-        if (open) {
-          accountPanel.hidden = false;
-          sizeAccountPanel();
-          return;
-        }
-        const animation = accountPanel.getAnimations().find((item) => item.animationName === "hs-account-retract");
-        function hideClosedPanel() {
-          if (!accountOpen) accountPanel.hidden = true;
-        }
-        if (animation) animation.finished.then(hideClosedPanel, hideClosedPanel);
-        else hideClosedPanel();
+        accountTray.classList.toggle("is-open", open);
+        const retract = !open && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+        accountTray.classList.toggle("is-closing", retract);
+        if (retract) closeTimer = window.setTimeout(finishClosing, 230);
       }
       function returnToAccountButton() {
         accountButton.focus({ preventScroll: true });
         setAccountOpen(false);
       }
+      sizeAccountPanel();
+      accountPanel.addEventListener("animationend", (event) => {
+        if (event.target === accountPanel && event.animationName === "hs-account-retract") finishClosing();
+      });
+      accountTray.hidden = false;
       if ("ResizeObserver" in window) new ResizeObserver(sizeAccountPanel).observe(accountBar);
       else window.addEventListener("resize", sizeAccountPanel);
       // Clicking a menu item in the sticky header must not scroll it to its layout position.
@@ -2866,36 +2854,20 @@ const duePickerEl = document.getElementById("edit-due-picker");
     document.getElementById("apply-close")?.addEventListener("click", () => applyDialog?.hide());
     document.getElementById("apply-mail")?.addEventListener("click", openApplyMail);
 
-    const batches = await loadDates();
-    const today = todayString();
-
-    // 日期字段的绑定已经在 setupDateField() 里做过一次，这里只更新可选范围
-    applyDateLimits(today);
-
-    if (!batches.length) {
-      if (mode === "date") showPickPrompt();
-      else {
-        renderEmpty("还没有发布过作业");
-        showStatus("后端还没有任何作业记录。");
-      }
-      return;
-    }
-
     if (mode === "date") {
       // 每次打开都从「请选择一个日期」开始，不按地址栏里的 date 自动加载
+      setupDateField();
       showPickPrompt();
       return;
     }
 
-    await loadLatest();
+    if (await loadDates() !== null) await loadLatest();
   }
 
-  // 日期字段在这里就绑好（不放进 init 的 await 之后）：M3E 组件升级和会话检查
-  // 都要花时间，绑晚了开屏这几秒点日期框会没反应。
-  setupDateField();
   window.hsHolidays?.mount();
 
-  void init();
+  const ready = init();
+  window.hsBoot?.waitFor(ready);
 })();
 
 

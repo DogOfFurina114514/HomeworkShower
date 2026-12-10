@@ -4,7 +4,7 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>页面不存在 · 作业</title>
-    <link rel="icon" href="assets/icon.svg?v111" type="image/svg+xml" />
+    <link rel="icon" href="assets/icon.svg?v116" type="image/svg+xml" />
     <!--
       404 是兜底页面：不加载 M3E、不加载 supabase、不做浏览器检测，
       基础样式内联，节日资源加载失败也不影响页面和返回主页。
@@ -91,12 +91,12 @@
 
         var skin = document.createElement("link");
         skin.rel = "stylesheet";
-        skin.href = base + "assets/holiday-skins.css?v111";
+        skin.href = base + "assets/holiday-skins.css?v116";
         document.head.appendChild(skin);
         ["config.js", "holiday-dates.js", "holidays.js"].forEach(function (file) {
           var script = document.createElement("script");
           script.async = false;
-          script.src = base + "assets/" + file + "?v111";
+          script.src = base + "assets/" + file + "?v116";
           document.head.appendChild(script);
         });
       })();
