@@ -42,7 +42,7 @@ object ApkUpdater {
         val template = info.apkUrlTemplate
         if (template.isEmpty()) return emptyList()
         val base = template.replace("{version}", info.apkVersion)
-        val mirrors = info.apkMirrors.ifEmpty { listOf("https://gh.dpik.top/", "https://gh.llkk.cc/", "") }
+        val mirrors = info.apkMirrors.ifEmpty { UpdateChecker.DEFAULT_MIRRORS }
         return mirrors.map { if (it.isEmpty()) base else it + base }
     }
 

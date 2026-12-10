@@ -1,17 +1,19 @@
 {
-  "webVersion": "44",
-  "webVersionCode": 44,
+  "webVersion": "45",
+  "webVersionCode": 45,
   "assetVersion": "v117",
   "updatedAt": "2026-12-10",
   "entry": "index.html",
-  "webNote": "网页热更新 44：隐藏浏览器默认滚动条，保留弹窗内的 M3 滚动条。内容区滑块可拖动，开屏淡出后显示；底栏展开时轨道随内容整体上移，内容保持在最下方。资源版本号 v117。",
+  "webNote": "网页热更新 45：网页与 APK 下载优先使用 cdn.gh-proxy.org，保留原有镜像。包含网页 44 的可拖动内容区滚动条与底栏滚动修复。资源版本号 v117。",
   "note": "webVersionCode 只增不减；它必须大于 App 内置的网页版本号才会触发热更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
+    "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
     "https://gh.dpik.top/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
     "https://gh.llkk.cc/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
     "https://homework.fucku.top/"
   ],
   "apkMirrors": [
+    "https://cdn.gh-proxy.org/",
     "https://gh.dpik.top/",
     "https://gh.llkk.cc/",
     ""

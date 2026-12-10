@@ -64,7 +64,12 @@ object UpdateChecker {
     private const val SUPABASE_KEY = "sb_publishable_woB0DFosxaxHE1101sjfHA_Bt0SJMxG"
 
     /** 默认镜像（version.json 里会给，这里作为兜底） */
-    private val DEFAULT_MIRRORS = listOf("https://gh.dpik.top/", "https://gh.llkk.cc/", "")
+    internal val DEFAULT_MIRRORS = listOf(
+        "https://cdn.gh-proxy.org/",
+        "https://gh.dpik.top/",
+        "https://gh.llkk.cc/",
+        ""
+    )
     internal val DEFAULT_WEB_SOURCES = DEFAULT_MIRRORS.filter { it.isNotEmpty() }
         .map { it + RAW_SITE_URL } + SITE_URL
 

@@ -1,6 +1,6 @@
 {
-  "version": "44",
-  "versionCode": 44,
+  "version": "45",
+  "versionCode": 45,
   "assetVersion": "v117",
   "entry": "index.html",
   "files": [
@@ -506,8 +506,8 @@
     },
     {
       "path": "version.json",
-      "hash": "88ea501ce192b1c21d646df8ad69830da74c49d171393956082becba5a2d1411",
-      "bytes": 1907
+      "hash": "d7530061300d7be2dba539720b59d410d5b6ea4dd45d528094b6e09bcdeb295d",
+      "bytes": 2003
     }
   ]
 }
