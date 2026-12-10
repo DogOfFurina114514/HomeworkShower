@@ -268,7 +268,7 @@
     if (deletionStepSend) deletionStepSend.hidden = false;
   }
 
-  void (async () => {
+  const ready = (async () => {
     const session = await hs.requireSession();
     if (!session) return;
 
@@ -313,6 +313,7 @@
       history.replaceState(null, "", location.pathname);
     }
   })();
+  window.hsBoot?.waitFor(ready);
 })();
 
 

@@ -145,7 +145,7 @@
   });
   if (backButton) backButton.addEventListener("click", () => location.assign("./"));
 
-  void (async () => {
+  const ready = (async () => {
     const session = await hs.requireSession();
     if (!session) return;
 
@@ -160,6 +160,7 @@
     formEl.hidden = false;
     dateInput.value = hs.todayString();
   })();
+  window.hsBoot?.waitFor(ready);
 })();
 
 

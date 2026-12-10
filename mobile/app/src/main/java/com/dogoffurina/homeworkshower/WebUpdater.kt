@@ -25,7 +25,6 @@ import java.security.MessageDigest
 object WebUpdater {
 
     private const val TIMEOUT_MS = 15000
-    private const val PROGRESS_STEP = 64 * 1024
     private val FILE_HASH = Regex("[0-9a-f]{64}")
 
     // Keep this filter in sync with mobile/sync-assets.ps1.
@@ -36,14 +35,10 @@ object WebUpdater {
     private const val PREFS = "homework_shower_update"
     private const val KEY_BASELINE = "web_baseline_code"
 
-    /** 进度回调：第几个文件 / 共几个 / 当前文件名 / 已下载字节 / 总字节 */
-    class Progress(
-        val index: Int,
-        val total: Int,
-        val path: String,
-        val doneBytes: Long,
-        val totalBytes: Long
-    )
+    /** Only files that passed hash verification count toward progress. */
+    class Progress(val completed: Int, val total: Int) {
+        val percent: Int get() = if (total > 0) (completed * 100L / total).toInt() else 100
+    }
 
     class Result(val updatedFiles: Int, val versionCode: Int, val applied: Boolean, val message: String)
 
@@ -196,8 +191,7 @@ object WebUpdater {
         }
 
         // 收集要下载的文件（本地哈希一致就跳过）
-        val downloads = mutableListOf<Triple<String, String, Long>>() // 路径, 哈希, 大小
-        var totalBytes = 0L
+        val downloads = mutableListOf<Pair<String, String>>() // 路径, 哈希
         val keep = mutableMapOf<String, String>()
         val seen = mutableSetOf<String>()
         val androidFiles = JSONArray()
@@ -217,23 +211,20 @@ object WebUpdater {
             androidFiles.put(item)
             val local = File(site, path)
             if (local.isFile && sha256(local) == hash) continue
-            val bytes = item.optLong("bytes", 0L)
-            downloads.add(Triple(path, hash, bytes))
-            totalBytes += bytes
+            downloads.add(path to hash)
         }
         if ("index.html" !in keep) {
             temp.deleteRecursively()
             return Result(0, targetWebVersionCode, false, "网页清单缺少首页")
         }
 
-        var doneBytes = 0L
         var downloaded = 0
-        for ((index, item) in downloads.withIndex()) {
+        onProgress(Progress(downloaded, downloads.size))
+        for ((path, hash) in downloads) {
             if (isCancelled()) {
                 temp.deleteRecursively()
                 return Result(0, targetWebVersionCode, false, "已取消")
             }
-            val (path, hash, _) = item
             val target = File(temp, path)
             target.parentFile?.mkdirs()
 
@@ -241,9 +232,7 @@ object WebUpdater {
             for (source in sources) {
                 if (isCancelled()) break
                 val url = source + path
-                val written = download(url, target, doneBytes, totalBytes, path, index, downloads.size, onProgress)
-                if (written >= 0 && sha256(target) == hash) {
-                    doneBytes += written
+                if (download(url, target) && sha256(target) == hash) {
                     ok = true
                     break
                 }
@@ -254,6 +243,7 @@ object WebUpdater {
                 return Result(0, targetWebVersionCode, false, "下载失败：$path")
             }
             downloaded++
+            onProgress(Progress(downloaded, downloads.size))
         }
 
         // Assemble the entire site before swapping it in, including unchanged files.
@@ -291,23 +281,10 @@ object WebUpdater {
         return Result(downloaded, targetWebVersionCode, true, if (downloaded == 0) "已是最新" else "已更新 $downloaded 个文件")
     }
 
-    /**
-     * 下载单个文件到 target，返回写入字节数；失败返回 -1。
-     * 每个来源都是站点根地址（镜像包含原始站点地址）。
-     */
-    private fun download(
-        url: String,
-        target: File,
-        doneBytes: Long,
-        totalBytes: Long,
-        path: String,
-        index: Int,
-        total: Int,
-        onProgress: (Progress) -> Unit
-    ): Long {
+    private fun download(url: String, target: File): Boolean {
         var connection: HttpURLConnection? = null
         return try {
-            if (!url.startsWith("https://")) return -1
+            if (!url.startsWith("https://")) return false
             connection = (URL(url).openConnection() as HttpURLConnection).apply {
                 connectTimeout = TIMEOUT_MS
                 readTimeout = TIMEOUT_MS
@@ -316,30 +293,14 @@ object WebUpdater {
                 setRequestProperty("Accept", "*/*")
             }
             val code = connection.responseCode
-            if (code !in 200..299) return -1
+            if (code !in 200..299) return false
 
-            var written = 0L
-            var lastReport = 0L
             connection.inputStream.use { input ->
-                FileOutputStream(target).use { output ->
-                    val buffer = ByteArray(16 * 1024)
-                    while (true) {
-                        val read = input.read(buffer)
-                        if (read <= 0) break
-                        output.write(buffer, 0, read)
-                        written += read
-                        if (written - lastReport >= PROGRESS_STEP) {
-                            lastReport = written
-                            onProgress(Progress(index + 1, total, path, doneBytes + written, totalBytes))
-                        }
-                    }
-                    output.flush()
-                }
+                FileOutputStream(target).use { output -> input.copyTo(output, 16 * 1024) }
             }
-            onProgress(Progress(index + 1, total, path, doneBytes + written, totalBytes))
-            written
+            true
         } catch (error: Throwable) {
-            -1
+            false
         } finally {
             try {
                 connection?.disconnect()

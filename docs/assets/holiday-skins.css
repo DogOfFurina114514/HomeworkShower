@@ -770,10 +770,6 @@
     inset-inline: var(--holiday-gutter);
   }
 
-  [data-holiday-theme] .frame-scrollbar {
-    right: calc(var(--holiday-gutter) + 4px);
-  }
-
   [data-holiday-theme] #fab-host {
     right: calc(var(--holiday-gutter) + 2rem);
   }

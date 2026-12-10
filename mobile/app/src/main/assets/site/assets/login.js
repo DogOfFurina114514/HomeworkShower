@@ -280,7 +280,7 @@
 
   // ---------------- 启动 ----------------
 
-  void (async () => {
+  const ready = (async () => {
     const session = await hs.getSession();
     if (session) {
       location.replace(nextUrl);
@@ -291,4 +291,5 @@
     });
     switchTab("login", false);
   })();
+  window.hsBoot?.waitFor(ready);
 })();

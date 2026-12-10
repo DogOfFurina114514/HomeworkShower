@@ -1,14 +1,13 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="hs-booting">
   <head>
     <meta charset="UTF-8" />
+    <style>html.hs-booting{background:#fff!important;overflow:hidden!important;overscroll-behavior:none}html.hs-booting body{visibility:hidden!important;overflow:hidden!important}</style>
+    <link rel="stylesheet" href="assets/splash.css?v117" />
+    <script src="assets/bootstrap.js?v117" data-page="deleted" data-edition="static" defer></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>账号已注销 · 作业</title>
-    <link rel="icon" href="assets/icon.svg?v111" type="image/svg+xml" />
-    <script src="assets/config.js?v111"></script>
-    <link rel="stylesheet" href="assets/holiday-skins.css?v111" />
-    <script src="assets/holiday-dates.js?v111" defer></script>
-    <script src="assets/holidays.js?v111" defer></script>
+    <link rel="icon" href="assets/icon.svg?v117" type="image/svg+xml" />
     <!--
       注销相关页面：不加载 M3E、不加载 supabase，样式内联手写，
       任何浏览器都能打开；用 ?state=requested 区分"申请已提交"与"已注销"。
@@ -78,7 +77,7 @@
       </div>
     </main>
 
-    <script>
+    <script type="application/x-hs-startup">
       /* ES5 写法；state=requested 表示"刚提交注销申请"，否则视为"账号已注销" */
       (function () {
         var CONFIG = window.HOMEWORK_SHOWER_CONFIG || {};

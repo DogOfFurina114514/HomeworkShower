@@ -4,7 +4,6 @@ import android.app.Activity
 import android.app.DownloadManager
 import android.content.Intent
 import android.graphics.Color
-import android.graphics.Typeface
 import android.net.Uri
 import android.os.Bundle
 import android.os.Environment
@@ -23,10 +22,13 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
 import androidx.webkit.WebViewAssetLoader
+import com.google.android.material.R as MaterialR
+import com.google.android.material.progressindicator.LinearProgressIndicator
 import java.io.File
 import java.io.FileInputStream
 import java.util.concurrent.Executors
@@ -55,7 +57,7 @@ class MainActivity : Activity() {
     private val worker = Executors.newSingleThreadExecutor()
 
     /** 主界面容器：检查通过后才把 WebView 放进来 */
-    private lateinit var root: LinearLayout
+    private lateinit var root: FrameLayout
 
     /** 当前显示的开屏页（用于就地更新进度，而不是重建整页） */
     private var currentSplashPage: View? = null
@@ -66,6 +68,7 @@ class MainActivity : Activity() {
         /** 进度条与百分比文字的查找标记（就地更新用） */
         const val TAG_PROGRESS_BAR = "hs-progress-bar"
         const val TAG_PROGRESS_TEXT = "hs-progress-text"
+        const val TAG_SPLASH_DETAIL = "hs-splash-detail"
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -80,7 +83,7 @@ class MainActivity : Activity() {
 
         try {
             WebView.setWebContentsDebuggingEnabled(false)
-            root = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+            root = FrameLayout(this)
             setContentView(root)
             startUpdateCheck()
         } catch (error: Throwable) {
@@ -122,7 +125,6 @@ class MainActivity : Activity() {
 
         // "只是在忙、没有具体进度"时，顶部放官方 Material 的 LoadingIndicator：
         // 它就是 M3 那个"转着转着换一个形状"的加载指示器，不用自己画。
-        var wavyProgress: com.google.android.material.progressindicator.LinearProgressIndicator? = null
         if (percent < 0) {
             if (loading) {
                 content.addView(
@@ -135,7 +137,7 @@ class MainActivity : Activity() {
             } else {
                 content.addView(TextView(this).apply {
                     text = if (buttonText != null) "⚠" else "•"
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 30f)
+                    setTextAppearance(MaterialR.style.TextAppearance_Material3_HeadlineMedium)
                     setTextColor(Color.parseColor("#006877"))
                     gravity = Gravity.CENTER
                 })
@@ -144,7 +146,7 @@ class MainActivity : Activity() {
 
         content.addView(TextView(this).apply {
             text = message
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 18f)
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleMedium)
             setTextColor(Color.parseColor("#171D1E"))
             gravity = Gravity.CENTER
             setPadding(0, if (percent < 0) dp(18) else 0, 0, 0)
@@ -153,34 +155,28 @@ class MainActivity : Activity() {
         // 进度条紧贴在百分比数字**上一行**：先条、后数字。
         // 之前进度条画在最顶上，中间隔着说明文字，百分比和条离得很远，看着对不上。
         if (percent >= 0) {
-            // 用官方 Material 的 LinearProgressIndicator（M3 外形：圆角轨道 + 末端停止点）。
-            //
-            // 关于"波浪"：Material 1.13.0 的 View 版确实带了 waveAmplitude /
-            // wavelengthDeterminate 属性，但实测画不出波浪 —— 振幅由 Drawable 的 level 决定
-            // （DeterminateDrawable.getAmplitudeFractionFromLevel：只有 level 落在
-            //  1000~9000 才给 1），而 View 层没有公开的入口去驱动它；
-            // 真要有波浪得引 Compose（LinearWavyProgressIndicator），为了一个进度条不划算。
-            // 结论：用官方直条，不自己画。
-            wavyProgress = com.google.android.material.progressindicator.LinearProgressIndicator(this).apply {
+            val bar = LinearProgressIndicator(this).apply {
                 layoutParams = LinearLayout.LayoutParams(
                     ViewGroup.LayoutParams.MATCH_PARENT,
                     ViewGroup.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = dp(18) }
-                isIndeterminate = percentUnknown
-                if (!percentUnknown) setProgressCompat(percent, true)
-                trackCornerRadius = dp(6)
-                trackThickness = dp(6)
+                trackThickness = dp(4)
+                trackCornerRadius = dp(2)
+                waveAmplitude = dp(3)
+                setWavelength(dp(32))
+                waveSpeed = dp(32)
                 setIndicatorColor(Color.parseColor("#006877"))
                 setTrackColor(Color.parseColor("#C9D4D8"))
+                isIndeterminate = percentUnknown
+                if (!percentUnknown) setProgressCompat(percent, false)
                 tag = TAG_PROGRESS_BAR
             }
-            content.addView(wavyProgress)
+            content.addView(bar)
 
             content.addView(TextView(this).apply {
                 text = if (percentUnknown) "已下载 ${formatMb(downloadedBytes)}" else "$percent%"
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f)
+                setTextAppearance(MaterialR.style.TextAppearance_Material3_TitleLarge_Emphasized)
                 setTextColor(Color.parseColor("#006877"))
-                typeface = Typeface.DEFAULT_BOLD
                 gravity = Gravity.CENTER
                 setPadding(0, dp(8), 0, 0)
                 tag = TAG_PROGRESS_TEXT
@@ -190,11 +186,12 @@ class MainActivity : Activity() {
         if (detail != null) {
             content.addView(TextView(this).apply {
                 text = detail
-                setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
+                setTextAppearance(MaterialR.style.TextAppearance_Material3_BodyMedium)
                 setTextColor(Color.parseColor("#3F484A"))
                 gravity = Gravity.CENTER
                 setLineSpacing(dp(4).toFloat(), 1f)
                 setPadding(0, dp(10), 0, 0)
+                tag = TAG_SPLASH_DETAIL
             })
         }
 
@@ -214,7 +211,7 @@ class MainActivity : Activity() {
                 val button = Button(this).apply {
                     text = label
                     isAllCaps = false
-                    setTextSize(TypedValue.COMPLEX_UNIT_SP, 15f)
+                    setTextAppearance(MaterialR.style.TextAppearance_Material3_LabelLarge)
                     setTextColor(if (primary) Color.WHITE else Color.parseColor("#006877"))
                     val params = LinearLayout.LayoutParams(
                         ViewGroup.LayoutParams.WRAP_CONTENT,
@@ -240,17 +237,10 @@ class MainActivity : Activity() {
         }
         page.addView(TextView(this).apply {
             text = "作业"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 24f)
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_HeadlineSmall)
             setTextColor(Color.parseColor("#006877"))
-            typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.START
         })
-
-        // 注意：波浪进度条现在是在 content 里、紧贴百分比数字上方那一个。
-        // 原来这里还有一处 page.addView(wavyProgress)（为了让进度条占满整宽），
-        // 同一个 View 被加进两个父容器，直接抛
-        // "The specified child already has a parent" —— 一进下载界面就崩。
-        // 进度条改成"跟在百分比上面"之后，这一处必须删掉。
 
         // 上方一段弹性空白 + 内容 + 下方一段弹性空白：这样内容才是"剩余空间的中间"，
         // 只给内容加 weight=1 会让它贴着标题往下排（看着偏上）。
@@ -265,31 +255,19 @@ class MainActivity : Activity() {
         currentSplashPage = page
     }
 
-    /**
-     * 只更新进度条与百分比文字，不重建界面。
-     *
-     * 之前是每个进度回调都调一次 showSplash()，等于每 64KB 把整页重建一次
-     * （还带 crossFade 动画），所以界面一直闪、波浪动画也不断从头开始。
-     */
-    private fun updateSplashProgress(percent: Int, doneBytes: Long) {
+    private fun updateSplashProgress(percent: Int, doneBytes: Long = 0L, detail: String? = null) {
         val page = currentSplashPage ?: return
+        if (isFinishing || isDestroyed) return
+        val bar = page.findViewWithTag<LinearProgressIndicator>(TAG_PROGRESS_BAR) ?: return
         val unknown = percent < 0
 
-        page.findViewWithTag<View>(TAG_PROGRESS_BAR)?.let { view ->
-            (view as? com.google.android.material.progressindicator.LinearProgressIndicator)?.let { bar ->
-                if (unknown) {
-                    if (!bar.isIndeterminate) bar.isIndeterminate = true
-                } else {
-                    if (bar.isIndeterminate) bar.isIndeterminate = false
-                    bar.setProgressCompat(percent, true)
-                }
-            }
-        }
+        if (bar.isIndeterminate != unknown) bar.isIndeterminate = unknown
+        if (!unknown && bar.progress != percent) bar.setProgressCompat(percent, true)
 
-        page.findViewWithTag<View>(TAG_PROGRESS_TEXT)?.let { view ->
-            (view as? TextView)?.text =
-                if (unknown) "已下载 ${formatMb(doneBytes)}" else "$percent%"
-        }
+        val label = page.findViewWithTag<TextView>(TAG_PROGRESS_TEXT)
+        val value = if (unknown) "已下载 ${formatMb(doneBytes)}" else "$percent%"
+        if (label.text != value) label.text = value
+        if (detail != null) page.findViewWithTag<TextView>(TAG_SPLASH_DETAIL)?.text = detail
     }
 
     private fun formatMb(bytes: Long): String {
@@ -334,30 +312,26 @@ class MainActivity : Activity() {
         }
     }
 
-    /**
-     * 换界面时淡入淡出。
-     *
-     * 注意：**不能让"是否可见"依赖动画是否真的跑起来**。
-     * 之前是 next.alpha = 0f 之后再 animate() 到 1；如果那一刻 Activity 还没真正显示，
-     * 属性动画不会执行，页面就永远停在 alpha = 0 —— 布局树里有节点、屏幕上却一片白。
-     * 现在先把新页面设为可见再加进去，只有淡出旧页面用动画。
-     */
     private fun crossFadeTo(next: View) {
         val container = root
-        val params = LinearLayout.LayoutParams(
+        val params = FrameLayout.LayoutParams(
             ViewGroup.LayoutParams.MATCH_PARENT,
             ViewGroup.LayoutParams.MATCH_PARENT
         )
-        val previous = if (container.childCount > 0) container.getChildAt(0) else null
-
-        next.alpha = 1f
+        val previous = container.getChildAt(0)
+        container.overlay.clear()
         container.addView(next, params)
 
-        if (previous != null) {
-            previous.animate().alpha(0f).setDuration(160L).withEndAction {
-                container.removeView(previous)
-            }.start()
+        if (previous == null) return
+        if (!container.isShown || !previous.isLaidOut) {
+            container.removeView(previous)
+            return
         }
+        // Fade the old page above the new one without letting it intercept input.
+        container.overlay.add(previous)
+        previous.animate().alpha(0f).setDuration(160L).withEndAction {
+            container.overlay.remove(previous)
+        }.start()
     }
 
     // ------------------------------------------------------------------ 本体更新
@@ -404,8 +378,8 @@ class MainActivity : Activity() {
         showSplash(
             message = "正在下载安装包",
             detail = "下载完成后会自动打开系统安装器。",
-            loading = true,
-            percent = 0
+            percent = 0,
+            percentUnknown = true
         )
         worker.execute {
             // 注意 this 在 Runnable 里指的是 Runnable，必须显式写 this@MainActivity
@@ -413,8 +387,6 @@ class MainActivity : Activity() {
                 context = this@MainActivity,
                 info = info,
                 onProgress = { p ->
-                    // 只更新进度条与文字，绝不重建界面
-                    // （重建会让界面闪、波浪动画也不断从头开始）
                     val percent = p.percent
                     val done = p.doneBytes
                     main.post { updateSplashProgress(percent, done) }
@@ -492,8 +464,7 @@ class MainActivity : Activity() {
         showSplash(
             message = "正在更新网页",
             detail = "当前网页版本 $localWebCode → ${info.webVersion}（${info.webVersionCode}）\n" +
-                "只下载有变化的文件，完成后自动进入。",
-            loading = true,
+                "正在检查有变化的文件…",
             percent = 0
         )
         worker.execute {
@@ -504,13 +475,12 @@ class MainActivity : Activity() {
                 targetWebVersionCode = info.webVersionCode,
                 sources = info.webSources,
                 onProgress = { p ->
-                    val percent = if (p.totalBytes > 0) (p.doneBytes * 100 / p.totalBytes).toInt() else -1
                     main.post {
-                        showSplash(
-                            message = "正在更新网页",
-                            detail = "第 ${p.index}/${p.total} 个文件：${p.path}",
-                            loading = true,
-                            percent = percent
+                        val count = if (p.completed == p.total) "正在应用更新…" else
+                            "已校验 ${p.completed}/${p.total} 个文件"
+                        updateSplashProgress(
+                            p.percent,
+                            detail = "当前网页版本 $localWebCode → ${info.webVersion}（${info.webVersionCode}）\n$count"
                         )
                     }
                 }
@@ -579,10 +549,12 @@ class MainActivity : Activity() {
                 existing.reload()
                 return
             }
+            currentSplashPage = null
+            root.overlay.clear()
             root.removeAllViews()
             root.addView(
                 buildWebView(),
-                LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
+                FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             )
         } catch (error: Throwable) {
             showCrash(error)
@@ -608,6 +580,8 @@ class MainActivity : Activity() {
         }
 
         view.overScrollMode = View.OVER_SCROLL_NEVER
+        view.isVerticalScrollBarEnabled = false
+        view.isHorizontalScrollBarEnabled = false
         view.isLongClickable = false
         view.isHapticFeedbackEnabled = false
         // 吞掉长按，避免弹出系统的图片/链接菜单
@@ -867,7 +841,7 @@ class MainActivity : Activity() {
     /** 显示上一次的崩溃记录，并给一个清除后重试的按钮 */
     private fun showSavedCrash(report: String) {
         val reportView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_BodySmall)
             setTextColor(Color.parseColor("#410002"))
             setBackgroundColor(Color.parseColor("#FFDAD6"))
             setPadding(32, 48, 32, 48)
@@ -875,6 +849,7 @@ class MainActivity : Activity() {
         }
         val retry = Button(this).apply {
             text = "清除记录并重试"
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_LabelLarge)
             setOnClickListener {
                 CrashApplication.clearCrash(this@MainActivity)
                 recreate()
@@ -892,7 +867,7 @@ class MainActivity : Activity() {
     /** 出问题时把原因画出来，而不是直接闪退 */
     private fun showCrash(error: Throwable) {
         val reportView = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f)
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_BodySmall)
             setTextColor(Color.parseColor("#410002"))
             setBackgroundColor(Color.parseColor("#FFDAD6"))
             setPadding(32, 48, 32, 48)
@@ -900,6 +875,7 @@ class MainActivity : Activity() {
         }
         val retry = Button(this).apply {
             text = "重试"
+            setTextAppearance(MaterialR.style.TextAppearance_Material3_LabelLarge)
             setOnClickListener { recreate() }
         }
         val column = LinearLayout(this).apply {

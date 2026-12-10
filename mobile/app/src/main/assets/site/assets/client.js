@@ -532,9 +532,14 @@
   }
 
   function setupLicenseFooterDrawer() {
-    const footer = document.querySelector("body > .license-footer");
     const frame = document.querySelector("body > m3e-theme");
-    if (!footer || !frame) return;
+    if (!frame) return;
+    const footer = document.querySelector("body > .license-footer");
+    if (!footer) {
+      const update = window.hsContentScrollbar(document.scrollingElement || document.documentElement);
+      if ("ResizeObserver" in window) new ResizeObserver(update).observe(frame);
+      return;
+    }
 
     const boardHost = frame.querySelector("#holiday-stage") || frame.querySelector(":scope > main") || frame;
 
@@ -554,7 +559,7 @@
       if (next === open) return;
       open = next;
       const h = open ? footerHeight() : 0;
-      // 只写这一个变量：框架位移、按钮抬升、滚动条轨道缩短都由它派生。
+      // 只写这一个变量：框架、按钮和整根滚动条都随它上移。
       // 挂在 documentElement 而不是 body —— 右下角按钮会被 board.js 挪到
       // document.body 下，父级不固定，挂在根上才能保证一定继承得到。
       document.documentElement.style.setProperty("--footer-shift", `${h}px`);
@@ -567,35 +572,6 @@
       }, 340);
       updateScrollbar();
     };
-
-    /* ------------------------------------------------- 自绘滚动条 */
-
-    const bar = document.createElement("div");
-    bar.className = "frame-scrollbar";
-    const thumb = document.createElement("div");
-    thumb.className = "frame-scrollbar__thumb";
-    bar.appendChild(thumb);
-    document.body.appendChild(bar);
-
-    function updateScrollbar() {
-      const scrollable = frame.scrollHeight - frame.clientHeight;
-      if (scrollable <= 1) {
-        bar.classList.remove("is-visible");
-        return;
-      }
-      // 轨道长度固定，不扣底栏高度 —— 向上平移交给 CSS 的
-      // transform: translateY(-var(--footer-shift)) 做整条刚体位移。
-      // 之前这里还减着 shift（缩短轨道的旧模型留下的），
-      // 于是展开底栏时可用轨道被凭空砍短一截，thumb 按变短的比例算出更小的 top，
-      // 看起来就是"跳到了最上面"，收起时 shift 归零又掉回来。
-      const track = window.innerHeight - 16;
-      const ratio = frame.clientHeight / frame.scrollHeight;
-      const thumbH = Math.max(32, Math.round(track * ratio));
-      const progress = frame.scrollTop / scrollable;
-      thumb.style.height = `${thumbH}px`;
-      thumb.style.top = `${8 + Math.round(progress * (track - thumbH))}px`;
-      bar.classList.add("is-visible");
-    }
 
     /* ------------------------------------------------- 滚动手势接力 */
 
@@ -640,6 +616,11 @@
       }
       return false;
     };
+
+    const updateScrollbar = window.hsContentScrollbar(frame, {
+      isPinned: () => open || animating,
+      onWheel: (delta) => handleWheel(delta, frame),
+    });
 
     const bindWheel = (el) => {
       el.addEventListener(
@@ -700,14 +681,12 @@
       if (!hasOpenDialog()) dialogScrollTop = null;
     }, true);
     frame.addEventListener("scroll", () => {
-      if (dialogScrollTop !== null && hasOpenDialog()) {
+      if (!open && !animating && dialogScrollTop !== null && hasOpenDialog()) {
         // Native modal focus can scroll an overflow-hidden ancestor programmatically.
         const position = Math.min(dialogScrollTop, frame.scrollHeight - frame.clientHeight);
         if (frame.scrollTop !== position) frame.scrollTop = position;
       }
-      updateScrollbar();
     }, { passive: true });
-    footer.addEventListener("scroll", updateScrollbar, { passive: true });
     window.addEventListener("resize", () => {
       // 底栏 max-height 是 70vh，视口变化时它的高度也会变，位移量得重算
       if (open) {
@@ -747,9 +726,6 @@
     }
 
     footer.classList.add("is-closed");
-    // 显式写初值：不写的话 --footer-shift 在首次展开前是"未设置"，
-    // 滚动条的 transform 会从 calc(-1 * 0px) 之外的解析路径起跳，
-    // 实测表现为打开页面时滚动条先偏一下再归位
     document.documentElement.style.setProperty("--footer-shift", "0px");
     relayout();
   }

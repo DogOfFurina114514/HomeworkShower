@@ -1,10 +1,10 @@
 {
-  "webVersion": "43",
-  "webVersionCode": 43,
-  "assetVersion": "v116",
+  "webVersion": "44",
+  "webVersionCode": 44,
+  "assetVersion": "v117",
   "updatedAt": "2026-12-10",
   "entry": "index.html",
-  "webNote": "网页热更新 43：开屏期间不滚动，完整版只显示 M3 加载动画，主题就绪后开屏颜色渐变至主题色，首屏内容就绪再显示；浏览器静态资源按哈希缓存及增量更新。时光机开放所有日期，修复换月卡住及当前考试主题覆盖所选日期的问题。个人中心从顶栏下沿流畅收放。资源版本号 v116。",
+  "webNote": "网页热更新 44：隐藏浏览器默认滚动条，保留弹窗内的 M3 滚动条。内容区滑块可拖动，开屏淡出后显示；底栏展开时轨道随内容整体上移，内容保持在最下方。资源版本号 v117。",
   "note": "webVersionCode 只增不减；它必须大于 App 内置的网页版本号才会触发热更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://gh.dpik.top/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
@@ -17,10 +17,10 @@
     ""
   ],
   "apkUrlTemplate": "https://github.com/DogOfFurina114514/HomeworkShower/releases/download/{version}/HomeworkShower_{version}.apk",
-  "apkVersion": "26.1.1",
-  "apkVersionCode": 260101,
+  "apkVersion": "26.1.2",
+  "apkVersionCode": 260102,
   "apkMandatory": false,
-  "apkNotes": "26.1.1：修复开屏更新检查，优先请求 HTTPS 主站，失败后回退 Supabase。两个来源均失败时不打开看板，可重试或退出。内置网站完整版 42，包含 47 套节日和节气主题；简版只在网页端提供。",
+  "apkNotes": "26.1.2（可选更新）：修复下载进度刷新时的全屏闪烁，改用 M3 波浪进度条和字体。网页更新按已校验文件数计算进度。缩小安装包，内置网页版 44。",
   "manifestUrl": "https://homework.fucku.top/manifest.json",
   "fallback": {
     "supabaseUrl": "https://kmzcebxhewlihgqzfaqw.supabase.co",

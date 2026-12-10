@@ -30,8 +30,8 @@ android {
     targetSdk = 34
     // App 版本号规则：26.1.0 = 年份(26).大功能(1).小补丁(0)，打包号 260100
     // 注意：这与网页版本（docs/version.json 里的 webVersionCode，纯递增数字）是两套。
-    versionCode = 260101
-    versionName = "26.1.1"
+    versionCode = 260102
+    versionName = "26.1.2"
   }
 
   signingConfigs {
@@ -52,9 +52,9 @@ android {
 
   buildTypes {
     release {
-      // 不开 R8：引入 Material 后包体约 5MB，这个体积可以接受，
-      // 而不压缩能少一层"反射/属性名被裁剪"的踩坑风险（Material 组件靠 XML 名实例化）。
-      isMinifyEnabled = false
+      isMinifyEnabled = true
+      isShrinkResources = true
+      proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"))
       signingConfig = signingConfigs.findByName("release")
     }
   }
@@ -71,7 +71,6 @@ dependencies {
   implementation("androidx.webkit:webkit:1.11.0")
   // FileProvider：把下载好的安装包以 content:// 交给系统安装器
   implementation("androidx.core:core-ktx:1.13.1")
-  // Material Components：M3 的进度条（波浪形 LinearProgressIndicator）、涟漪、
-  // 动效插值器都用官方实现，不再自己画 —— 自绘的观感比不上官方组件。
+  // Use View-based Material components and typography without Compose or bundled fonts.
   implementation("com.google.android.material:material:1.13.0")
 }

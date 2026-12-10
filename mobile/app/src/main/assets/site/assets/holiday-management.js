@@ -306,7 +306,7 @@
 
     function load() {
       status("正在读取考试节日…", false);
-      run("&order=starts_at.desc,id.asc", "GET").then(function (records) {
+      return run("&order=starts_at.desc,id.asc", "GET").then(function (records) {
         rows = records;
         loaded = true;
         renderList();
@@ -316,21 +316,22 @@
       });
     }
     setMode(null);
-    load();
+    return load();
   }
 
   window.hsHolidayManagement = { mount: mount, status: status };
 
   if (!window.hs || !$("holiday-manage")) return;
   var hs = window.hs;
-  hs.requireSession().then(function (session) {
+  var ready = hs.requireSession().then(function (session) {
     if (!session) return;
     return hs.getProfile().then(function (profile) {
       if (!profile) throw new Error("unknown role");
       if (!hs.isPublisher(profile) || profile.banned) return status("只有发布者可以管理节日。", true);
-      mount(function () { return hs.getSession().then(function (current) { return current && current.access_token; }); });
+      return mount(function () { return hs.getSession().then(function (current) { return current && current.access_token; }); });
     });
   }).catch(function () {
     status("暂时无法确认你的身份。", true, function () { location.reload(); });
   });
+  if (window.hsBoot) window.hsBoot.waitFor(ready);
 })();

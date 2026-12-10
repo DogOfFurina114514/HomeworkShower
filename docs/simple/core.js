@@ -388,8 +388,7 @@
     ".simple-license__links img{display:block;width:22px;height:22px}",
     ".simple-footer-toggle:not(:focus){position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap}",
     ".simple-footer-toggle:focus{margin:8px}",
-    ".simple-scroll-thumb{position:fixed;z-index:21;right:4px;width:3px;border-radius:2px;background:#758589;opacity:.8;pointer-events:none}",
-    "@media(min-width:1120px) and (min-height:550px){[data-holiday-theme] .simple-license{left:var(--holiday-gutter,0);right:var(--holiday-gutter,0)}[data-holiday-theme] .simple-scroll-thumb{right:calc(var(--holiday-gutter,0px) + 4px)}}",
+    "@media(min-width:1120px) and (min-height:550px){[data-holiday-theme] .simple-license{left:var(--holiday-gutter,0);right:var(--holiday-gutter,0)}}",
     "@media(prefers-reduced-motion:reduce){#simple-frame{transition:none}}",
     "@media(max-width:700px){.cols{display:block}.topbar{padding:10px 14px}}"
   ].join("");
@@ -445,27 +444,13 @@
       }).join("") + "</p>";
     body.appendChild(footer);
 
-    var thumb = document.createElement("div");
-    thumb.className = "simple-scroll-thumb";
-    thumb.setAttribute("aria-hidden", "true");
-    body.appendChild(thumb);
     var open = false;
-    var shift = 0;
     var touchStart = 0;
     var touchConsumed = false;
     var transitionTimer = 0;
 
-    function updateThumb() {
-      var range = frame.scrollHeight - frame.clientHeight;
-      thumb.hidden = range <= 1;
-      if (thumb.hidden) return;
-      var track = Math.max(32, frame.clientHeight - 16);
-      var size = Math.min(track, Math.max(24, track * frame.clientHeight / frame.scrollHeight));
-      thumb.style.height = Math.round(size) + "px";
-      thumb.style.top = Math.round(8 - shift + frame.scrollTop / range * (track - size)) + "px";
-    }
     function syncShift() {
-      shift = open ? footer.offsetHeight : 0;
+      var shift = open ? footer.offsetHeight : 0;
       frame.style.top = -shift + "px";
       document.documentElement.style.setProperty("--simple-footer-shift", shift + "px");
       updateThumb();
@@ -481,7 +466,12 @@
       if (open) footer.removeAttribute("aria-hidden");
       else {
         footer.setAttribute("aria-hidden", "true");
-        transitionTimer = window.setTimeout(function () { if (!open) footer.hidden = true; }, 220);
+        transitionTimer = window.setTimeout(function () {
+          if (!open) {
+            footer.hidden = true;
+            updateThumb();
+          }
+        }, 220);
       }
       if (moveFocus) (open ? footer.querySelector("a") : toggle).focus();
     }
@@ -501,6 +491,10 @@
       }
       return false;
     }
+    var updateThumb = window.hsContentScrollbar(frame, {
+      isPinned: function () { return !footer.hidden; },
+      onWheel: function (delta) { return scrollGesture(delta, frame); }
+    });
     [frame, footer].forEach(function (el) {
       el.addEventListener("wheel", function (event) {
         if (Math.abs(event.deltaY) > Math.abs(event.deltaX) && scrollGesture(event.deltaY, el)) event.preventDefault();
@@ -520,7 +514,6 @@
     });
     toggle.onclick = function () { setOpen(!open, true); };
     footer.onkeydown = function (event) { if (event.key === "Escape") setOpen(false, true); };
-    frame.addEventListener("scroll", updateThumb, { passive: true });
     window.addEventListener("resize", syncShift);
     if (window.ResizeObserver) {
       var observer = new ResizeObserver(updateThumb);

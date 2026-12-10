@@ -156,7 +156,7 @@
     var icons = document.querySelectorAll("img[data-hs-src]");
     for (var i = 0; i < icons.length; i++) icons[i].src = base + icons[i].getAttribute("data-hs-src");
     var styles = [];
-    var files = [];
+    var files = ["assets/content-scrollbar.js"];
     var badge = page === "index" || (edition === "simple" && /^(auth|login|publish)$/.test(page));
     if (edition === "full") {
       styles.push(resource("assets/app.css", "style"));
@@ -234,10 +234,14 @@
       return settleSplash(splash);
     }).then(function () {
       boot.active = false;
+      root.classList.add("hs-splash-exiting");
       root.classList.remove("hs-booting");
       splash.classList.add("is-done");
       splash.setAttribute("aria-hidden", "true");
-      window.setTimeout(function () { if (splash.parentNode) splash.parentNode.removeChild(splash); }, 180);
+      window.setTimeout(function () {
+        if (splash.parentNode) splash.parentNode.removeChild(splash);
+        root.classList.remove("hs-splash-exiting");
+      }, 180);
       if (boot.warm) boot.warm();
     }).catch(function (error) {
       if (window.console) console.error("[HomeworkShower]", error);

@@ -1,15 +1,14 @@
 <!doctype html>
-<html lang="zh-CN">
+<html lang="zh-CN" class="hs-booting">
   <head>
     <meta charset="UTF-8" />
+    <style>html.hs-booting{background:#fff!important;overflow:hidden!important;overscroll-behavior:none}html.hs-booting body{visibility:hidden!important;overflow:hidden!important}</style>
+    <link rel="stylesheet" href="assets/splash.css?v117" />
+    <script src="assets/bootstrap.js?v117" data-page="ban" data-edition="static" defer></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <link rel="icon" href="assets/icon.svg?v111" type="image/svg+xml" />
+    <link rel="icon" href="assets/icon.svg?v117" type="image/svg+xml" />
     <title>账户已封禁 · 作业</title>
     <!-- 封禁页：不加载任何库，红底提示，任何浏览器都能打开 -->
-    <script src="assets/config.js?v111"></script>
-    <link rel="stylesheet" href="assets/holiday-skins.css?v111" />
-    <script src="assets/holiday-dates.js?v111" defer></script>
-    <script src="assets/holidays.js?v111" defer></script>
     <style>
       * { box-sizing: border-box; }
       body {
@@ -61,7 +60,7 @@
       <a class="mail" id="contact" href="#">联系管理员</a>
     </main>
 
-    <script>
+    <script type="application/x-hs-startup">
       /* 未封禁的人访问这个页面 → 直接回主页；只有确实被封禁的账号才留在封禁页 */
       (function () {
         /* 首页地址 = 当前页面所在的目录。
@@ -119,7 +118,7 @@
           /* 解析失败也留在封禁页 */
         }
       })();
-    </script>    <script>
+    </script>    <script type="application/x-hs-startup">
       /* ES5 写法；顺便把登出按钮彻底废掉：封禁状态下不允许自行退出 */
       (function () {
         try {
