@@ -205,15 +205,6 @@ object UpdateChecker {
         }
     }
 
-    /** 本地热更新的网页版本号（存在 SharedPreferences） */
-    fun localWebVersionCode(context: Context): Int =
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt(KEY_WEB_VERSION_CODE, 0)
-
-    fun saveWebVersionCode(context: Context, value: Int) {
-        context.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit()
-            .putInt(KEY_WEB_VERSION_CODE, value).apply()
-    }
-
     /**
      * 已经下载完成的安装包版本号（0 表示没下过）。
      *
@@ -228,7 +219,6 @@ object UpdateChecker {
     }
 
     private const val PREFS = "homework_shower_update"
-    private const val KEY_WEB_VERSION_CODE = "web_version_code"
     private const val KEY_DOWNLOADED_APK = "downloaded_apk_version"
 
     /** 是否强制更新：本地低于"历史最高强制版本"就强制（不能跳过中间的强制版本） */

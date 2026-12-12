@@ -24,14 +24,22 @@ android {
   namespace = "com.dogoffurina.homeworkshower"
   compileSdk = 34
 
+  // The app downloads its site on startup. Ignore any old generated assets/site directory.
+  sourceSets.getByName("main").assets.setSrcDirs(emptyList<String>())
+
+  androidResources {
+    // This only filters native dependency resources, not the downloaded site.
+    localeFilters += listOf("en", "zh", "zh-rCN", "zh-rHK", "zh-rTW")
+  }
+
   defaultConfig {
     applicationId = "com.dogoffurina.homeworkshower"
     minSdk = 24
     targetSdk = 34
     // App 版本号规则：26.1.0 = 年份(26).大功能(1).小补丁(0)，打包号 260100
     // 注意：这与网页版本（docs/version.json 里的 webVersionCode，纯递增数字）是两套。
-    versionCode = 260102
-    versionName = "26.1.2"
+    versionCode = 260103
+    versionName = "26.1.3"
   }
 
   signingConfigs {
@@ -65,6 +73,13 @@ android {
   }
 
   kotlinOptions { jvmTarget = "17" }
+}
+
+androidComponents {
+  onVariants(selector().withBuildType("release")) { variant ->
+    // Keep one density of library bitmaps for Android to scale in the universal APK.
+    variant.androidResources.aaptAdditionalParameters.addAll("--preferred-density", "xhdpi")
+  }
 }
 
 dependencies {

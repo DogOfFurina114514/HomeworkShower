@@ -40,12 +40,12 @@ import java.util.concurrent.Executors
  *   开屏「正在检查更新」→ 读 version.json（GitHub Pages，失败回退 Supabase）
  *     两个来源都连不上 → 开屏直接显示网络错误，不进主界面（进去了也看不到作业）
  *   有本体更新 → 弹本体更新弹窗（可选的「稍后」、强制的「退出」）
- *   有热更新   → **不弹确认，直接开始下**，只显示进度条
- *   都没有     → 进入主界面
+ *   网页缺失或有热更新 → 自动下载，完成后进入主界面
+ *   本地网页已是最新   → 直接进入主界面
  *
  * 网页资源从内部存储加载（filesDir/site），WebViewAssetLoader 负责把
  * https://appassets.androidplatform.net/site/... 映射过去；这样热更新换文件后
- * 不需要重装 APK。没铺好基线时回退到 APK 内置的 assets/site。
+ * 不需要重装 APK。APK 不内置网页资源。
  *
  * 不继承 AppCompatActivity、不用 Material 主题（部分 ROM 上会闪退），只用平台 Activity。
  */
@@ -447,54 +447,50 @@ class MainActivity : Activity() {
     // ------------------------------------------------------------------ 热更新
 
     private fun checkWebUpdate(info: UpdateChecker.VersionInfo) {
-        val localWebCode = UpdateChecker.localWebVersionCode(this)
-        if (!UpdateChecker.hasWebUpdate(info, localWebCode)) {
-            enterApp()
-            return
-        }
-
-        // 热更新不给确认步骤：开屏检查完就直接开始下，进度条照常显示。
-        // 用户既不需要知道"有个网页更新"，也不该被问"要不要现在更新" ——
-        // 网页资源本来就和 App 是一体的，落后一版就会出现"我这儿怎么还是旧样子"。
-        runWebUpdate(info)
-    }
-
-    private fun runWebUpdate(info: UpdateChecker.VersionInfo) {
-        val localWebCode = UpdateChecker.localWebVersionCode(this)
-        showSplash(
-            message = "正在更新网页",
-            detail = "当前网页版本 $localWebCode → ${info.webVersion}（${info.webVersionCode}）\n" +
-                "正在检查有变化的文件…",
-            percent = 0
-        )
         worker.execute {
+            val localWebCode = WebUpdater.localVersionCode(this@MainActivity)
+            if (!UpdateChecker.hasWebUpdate(info, localWebCode)) {
+                main.post { if (!isFinishing && !isDestroyed) enterApp() }
+                return@execute
+            }
+
+            val needsSite = localWebCode == 0
+            val version = if (needsSite) "网页版本 ${info.webVersion}（${info.webVersionCode}）" else
+                "当前网页版本 $localWebCode → ${info.webVersion}（${info.webVersionCode}）"
+            main.post {
+                if (isFinishing || isDestroyed) return@post
+                showSplash(
+                    message = if (needsSite) "正在下载网页资源" else "正在更新网页",
+                    detail = "$version\n正在获取文件清单…",
+                    percent = 0
+                )
+            }
+
             val manifest = WebUpdater.fetchManifest(info)
             val result = WebUpdater.update(
                 context = this@MainActivity,
                 targetManifest = manifest,
                 targetWebVersionCode = info.webVersionCode,
                 sources = info.webSources,
+                isCancelled = { Thread.currentThread().isInterrupted },
                 onProgress = { p ->
                     main.post {
+                        if (isFinishing || isDestroyed) return@post
                         val count = if (p.completed == p.total) "正在应用更新…" else
                             "已校验 ${p.completed}/${p.total} 个文件"
-                        updateSplashProgress(
-                            p.percent,
-                            detail = "当前网页版本 $localWebCode → ${info.webVersion}（${info.webVersionCode}）\n$count"
-                        )
+                        updateSplashProgress(p.percent, detail = "$version\n$count")
                     }
                 }
             )
             main.post {
+                if (isFinishing || isDestroyed) return@post
                 if (result.applied) enterApp() else {
-                    // 热更新是强制的（不给"稍后"），失败了也只给"重试/退出"：
-                    // 放进去就等于让人用着落后一版的网页，
-                    // 之后所有"我这儿怎么还是旧样子"的问题都会从这里来。
                     showSplash(
-                        message = "网页更新失败",
-                        detail = result.message + "\n\n当前的网页版本没有被改动，重试即可。",
+                        message = if (needsSite) "网页资源下载失败" else "网页更新失败",
+                        detail = result.message + if (needsSite) "\n\n请检查网络后重试。" else
+                            "\n\n当前的网页版本没有被改动，重试即可。",
                         buttonText = "重试",
-                        onClick = { runWebUpdate(info) },
+                        onClick = { startUpdateCheck() },
                         secondaryButtonText = "退出",
                         onSecondary = { finishAffinity() }
                     )
@@ -503,7 +499,6 @@ class MainActivity : Activity() {
         }
     }
 
-
     /** 检查更新：拿版本信息 → 本体更新 → 热更新 → 进主界面 */
     private fun startUpdateCheck() {
         showSplash(message = "正在检查更新…", loading = true)
@@ -511,6 +506,7 @@ class MainActivity : Activity() {
             val info = UpdateChecker.loadVersionInfo()
             if (info == null) {
                 main.post {
+                    if (isFinishing || isDestroyed) return@post
                     // 注意用命名参数：showSplash 的参数不止三个，
                     // 写尾随 lambda 会被当成最后一个参数（onSecondary），
                     // 结果 onClick 是 null，按钮整个不渲染 —— 之前"重试按钮不见了"就是这个。
@@ -526,16 +522,8 @@ class MainActivity : Activity() {
                 return@execute
             }
 
-            // 热更新的基线：第一次启动把内置网页铺到内部存储
-            // （this 在 Runnable 里指 Runnable，Context 必须用 this@MainActivity）
-            //
-            // 传进去的是 **APK 的 versionCode**，它在 ensureBaseline 里只当"基线是从哪个包铺的"
-            // 标记用；网页版本号一律从内置清单（assets/site/manifest.json）的 versionCode 读。
-            // 两者混用会让热更新永久失效（记录被写成 260011，而线上网页版本才 20）。
             val localAppCode = UpdateChecker.localVersionCode(this@MainActivity)
-            WebUpdater.ensureBaseline(this@MainActivity, localAppCode)
-
-            main.post { checkAppUpdate(info, localAppCode) }
+            main.post { if (!isFinishing && !isDestroyed) checkAppUpdate(info, localAppCode) }
         }
     }
 
@@ -750,16 +738,11 @@ class MainActivity : Activity() {
         }
     }
 
-    /**
-     * 资源加载器：
-     *   /site/...  → 内部存储里热更新后的网页（filesDir/site）
-     *   /assets/...→ APK 内置资源（基线没铺好时的兜底）
-     */
+    /** 将 /site/... 映射到下载后已校验的网页目录。 */
     private fun buildAssetLoader(): WebViewAssetLoader {
         val site = File(filesDir, "site")
         return WebViewAssetLoader.Builder()
             .addPathHandler("/site/", LocalSiteHandler(site))
-            .addPathHandler("/assets/", WebViewAssetLoader.AssetsPathHandler(this))
             .build()
     }
 
@@ -907,8 +890,9 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
-        webView?.destroy()
         worker.shutdownNow()
+        main.removeCallbacksAndMessages(null)
+        webView?.destroy()
         super.onDestroy()
     }
 }

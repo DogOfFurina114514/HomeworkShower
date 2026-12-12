@@ -10,30 +10,26 @@ import java.net.URL
 import java.security.MessageDigest
 
 /**
- * 网页热更新（增量）。
+ * 首次下载与增量更新网页。
  *
- * 站点资源跑在内部存储里，不再直接用 APK 内的 assets：
+ * APK 不内置网页。首次启动下载完整站点，之后复用哈希一致的文件。
  *   filesDir/site/            当前生效的网页（WebView 从这里加载）
  *   filesDir/site.tmp/        下载中的临时目录
- * 第一次启动把 APK 内置的 assets/site 复制一份当基线，之后只下载变化的文件。
- *
- * 三条铁律（对应需求里的"绝不能更一半却显示最新"）：
- *   1. 所有文件先下到 site.tmp，任何一个文件三个源都拉不到就整体放弃，现场不动；
- *   2. 全部下载完并逐个校验 sha256，通过后才往正式目录搬；
- *   3. 版本号是最后一步写的 —— 中途任何失败都不会写版本号。
+ *   filesDir/site.prev/       替换时暂存的上一版
+ * 下载、校验和复制全部成功后才切换目录，版本随清单一起生效。
  */
 object WebUpdater {
 
     private const val TIMEOUT_MS = 15000
     private val FILE_HASH = Regex("[0-9a-f]{64}")
+    private val ASSET_PATH = Regex("[a-zA-Z0-9._/-]+")
 
-    // Keep this filter in sync with mobile/sync-assets.ps1.
     private fun isAndroidAsset(path: String) =
         path != "simple" && !path.startsWith("simple/") && path != ".nojekyll" && path != "CNAME"
 
-    /** 版本号和基线的记录，与 UpdateChecker 共用同一个 SharedPreferences */
-    private const val PREFS = "homework_shower_update"
-    private const val KEY_BASELINE = "web_baseline_code"
+    private fun isAssetPath(path: String) =
+        path != "manifest.json" && ASSET_PATH.matches(path) &&
+            path.split('/').none { it.isEmpty() || it == "." || it == ".." }
 
     /** Only files that passed hash verification count toward progress. */
     class Progress(val completed: Int, val total: Int) {
@@ -45,126 +41,49 @@ object WebUpdater {
     private fun dirs(context: Context) = File(context.filesDir, "site") to File(context.filesDir, "site.tmp")
     private fun previousSite(context: Context) = File(context.filesDir, "site.prev")
 
-    /** 当前生效的网页目录是否是内部存储那份（否则说明还是 APK 内置资源） */
-    fun hasLocalSite(context: Context): Boolean {
+    /** 只认实际已安装的清单；文件缺失或大小不符时，交给更新流程修复。 */
+    @Synchronized
+    fun localVersionCode(context: Context): Int {
         val (site, _) = dirs(context)
-        return File(site, "index.html").isFile
-    }
-
-    /**
-     * 首次运行：把 APK 内置的资产复制成基线，并记下基线版本号。
-     * 这样即使网页目录被系统清掉，也能重新铺一份，而不是白屏。
-     *
-     * @param builtinAppCode APK 的 versionCode。**它只是"这份基线是从哪个包铺的"标记，
-     *   不是网页版本号。** 两者混用会让热更新永久失效：内部记录被写成 260011，
-     *   而线上网页版本才 20，`20 > 260011` 永远不成立，界面就一直是旧的那份。
-     *   网页版本号只能从内置清单（assets/site/manifest.json）的 `versionCode` 读。
-     */
-    fun ensureBaseline(context: Context, builtinAppCode: Int) {
-        val (site, temp) = dirs(context)
         val previous = previousSite(context)
         // Recover if the process stopped between the two directory renames.
         if (!site.exists() && previous.isDirectory) previous.renameTo(site)
-        if (File(site, "index.html").isFile) previous.deleteRecursively()
-        val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
-        val baseline = prefs.getInt(KEY_BASELINE, -1)
-        val recorded = UpdateChecker.localWebVersionCode(context)
-        val builtinWeb = readBuiltinManifest(context)?.optInt("versionCode", 0) ?: 0
-
-        // 自愈：记录里的网页版本号如果高于磁盘上的实际内容（被下面那段"用内置资源盖回去"
-        // 坑过的设备就是这个状态），以磁盘上的 manifest.versionCode 为准把记录拉回来，
-        // 下一次检查更新就会重新把它升上去。
-        val onDisk = readLocalManifest(context)?.optInt("versionCode", 0) ?: 0
-        if (onDisk > 0 && onDisk < recorded) {
-            UpdateChecker.saveWebVersionCode(context, onDisk)
-        }
-        val installed = UpdateChecker.localWebVersionCode(context)
-
-        if (File(site, "index.html").isFile && baseline == builtinAppCode) {
-            // 基线已经是这一版内置资源了，但记录里的网页版本号可能还没写过
-            // （首次启动就属于这种：铺完基线若直接 return，热更新会看到本地版本 0，
-            //   于是刚装好就弹一次"有网页更新 0 → 26.0.0"）。
-            syncBuiltinVersion(context)
-            return
-        }
-
-        // 磁盘上已经是比内置更新的一版网页：**不要**用内置资源把它盖回去。
-        //
-        // 踩过的坑：装新 APK 时，内置的网页版本可能比用户已经热更到的版本低
-        // （26.0.10 内置网页 18，用户那边已经热更到 19）。原来这里会把 site 目录
-        // 整个删掉重铺成内置的 18，可版本号还记着 19 —— 检查更新一算
-        // "本地 19，线上 19，已是最新"，于是**永远不再更新**，
-        // 用户就一直跑着旧页面，表现就是"打开最新版 App，检查完更新直接进去了"。
-        if (File(site, "index.html").isFile && installed > 0 && builtinWeb > 0 && installed > builtinWeb) {
-            prefs.edit().putInt(KEY_BASELINE, builtinAppCode).apply()
-            return
-        }
-
-        temp.deleteRecursively()
-        temp.mkdirs()
-        copyAssetTree(context, "site", temp)
-        if (!File(temp, "index.html").isFile) {
-            temp.deleteRecursively()
-            return
-        }
-
-        site.deleteRecursively()
-        if (!temp.renameTo(site)) {
-            copyTree(temp, site)
-            temp.deleteRecursively()
-        }
-        prefs.edit().putInt(KEY_BASELINE, builtinAppCode).apply()
-
-        // 磁盘上现在确实是"内置那一版"了，网页版本号必须跟着回到**内置清单里的网页版本号**，
-        // 否则检查更新会以为本地比磁盘实际的新，就会跳过该做的热更新。
-        if (builtinWeb > 0) UpdateChecker.saveWebVersionCode(context, builtinWeb)
-
-        // 基线自带内置清单，因此热更新只会下载"相对内置版本有变化"的文件
-        syncBuiltinVersion(context)
+        val version = installedVersion(site)
+        if (version > 0) previous.deleteRecursively()
+        return version
     }
 
-    /**
-     * 把内置资源的网页版本号补进记录，只在没写过（或为 0）时写。
-     * 这样"刚装好、网页与内置一致"时不会误报热更新；而用户已经热更新过（版本号比内置新）
-     * 的情况不会被覆盖回退。
-     *
-     * 注意内置清单的字段名是 `versionCode`（tools/web-manifest.mjs 生成的），
-     * 而 version.json 里叫 `webVersionCode` —— 两者不通用，另外它也**不是** APK 的 versionCode。
-     */
-    private fun syncBuiltinVersion(context: Context) {
-        if (UpdateChecker.localWebVersionCode(context) > 0) return
-        val builtin = readBuiltinManifest(context)?.optInt("versionCode", 0) ?: 0
-        if (builtin > 0) UpdateChecker.saveWebVersionCode(context, builtin)
-    }
-
-    /** APK 内置的 manifest.json（随 APK 一起打包，记录基线版本号与文件哈希） */
-    fun readBuiltinManifest(context: Context): JSONObject? {
-        return try {
-            val text = context.assets.open("site/manifest.json").bufferedReader().use { it.readText() }
-            JSONObject(text)
-        } catch (error: Throwable) {
-            null
-        }
-    }
-
-    /** 当前生效目录里的清单（如果存在） */
-    private fun readLocalManifest(context: Context): JSONObject? {
-        val (site, _) = dirs(context)
+    private fun installedVersion(site: File): Int {
         val file = File(site, "manifest.json")
-        if (!file.isFile) return null
+        if (!file.isFile) return 0
         return try {
-            JSONObject(file.readText())
-        } catch (error: Throwable) {
-            null
+            val manifest = JSONObject(file.readText())
+            val version = manifest.optInt("versionCode")
+            if (version <= 0) return 0
+            val files = manifest.optJSONArray("files") ?: return 0
+            var hasIndex = false
+            for (index in 0 until files.length()) {
+                val item = files.optJSONObject(index) ?: return 0
+                val path = item.optString("path")
+                if (!isAssetPath(path)) return 0
+                if (!isAndroidAsset(path)) continue
+                val asset = File(site, path)
+                val bytes = item.optLong("bytes", -1)
+                if (!asset.isFile || (bytes >= 0 && asset.length() != bytes)) return 0
+                if (path == "index.html") hasIndex = true
+            }
+            if (hasIndex) version else 0
+        } catch (error: Exception) {
+            0
         }
     }
 
     /**
-     * 执行热更新。同步阻塞，必须放在后台线程。
+     * 首次安装与增量更新共用同一个流程。同步阻塞，必须放在后台线程。
      *
      * @param targetManifest 目标清单（已下载并解析）；null 表示清单拉不到，直接失败
-     * @param targetWebVersionCode 目标网页版本号（写进 SharedPreferences 的那个值）
      */
+    @Synchronized
     fun update(
         context: Context,
         targetManifest: JSONObject?,
@@ -173,16 +92,19 @@ object WebUpdater {
         onProgress: (Progress) -> Unit = {},
         isCancelled: () -> Boolean = { false }
     ): Result {
-        if (!hasLocalSite(context)) {
-            return Result(0, targetWebVersionCode, false, "网页基线还没准备好")
-        }
-        if (targetManifest == null || targetManifest.optInt("versionCode") != targetWebVersionCode) {
+        if (targetManifest == null || targetWebVersionCode <= 0 ||
+            targetManifest.optInt("versionCode") != targetWebVersionCode
+        ) {
             return Result(0, targetWebVersionCode, false, "拿不到网页清单")
         }
+        val installed = localVersionCode(context)
+        if (installed >= targetWebVersionCode) return Result(0, installed, true, "已是最新")
+        if (isCancelled()) return Result(0, targetWebVersionCode, false, "已取消")
 
         val (site, temp) = dirs(context)
-        temp.deleteRecursively()
-        temp.mkdirs()
+        if (!temp.deleteRecursively() || !temp.mkdirs()) {
+            return Result(0, targetWebVersionCode, false, "无法创建网页下载目录")
+        }
 
         val files = targetManifest.optJSONArray("files")
         if (files == null || files.length() == 0) {
@@ -199,10 +121,7 @@ object WebUpdater {
             val item = files.optJSONObject(index) ?: JSONObject()
             val path = item.optString("path")
             val hash = item.optString("hash")
-            if (path == "manifest.json" || '\\' in path || ':' in path ||
-                path.split('/').any { it.isEmpty() || it == "." || it == ".." } ||
-                !FILE_HASH.matches(hash) || !seen.add(path)
-            ) {
+            if (!isAssetPath(path) || !FILE_HASH.matches(hash) || !seen.add(path)) {
                 temp.deleteRecursively()
                 return Result(0, targetWebVersionCode, false, "网页清单中的条目无效")
             }
@@ -263,21 +182,23 @@ object WebUpdater {
             return Result(0, targetWebVersionCode, false, "无法准备更新后的网页")
         }
 
+        if (isCancelled()) {
+            temp.deleteRecursively()
+            return Result(0, targetWebVersionCode, false, "已取消")
+        }
+
         val previous = previousSite(context)
-        previous.deleteRecursively()
-        if (!site.renameTo(previous)) {
+        if (site.exists() && (!previous.deleteRecursively() || !site.renameTo(previous))) {
             temp.deleteRecursively()
             return Result(0, targetWebVersionCode, false, "无法替换网页目录")
         }
         if (!temp.renameTo(site)) {
-            previous.renameTo(site)
+            if (previous.isDirectory) previous.renameTo(site)
             temp.deleteRecursively()
             return Result(0, targetWebVersionCode, false, "无法替换网页目录")
         }
         previous.deleteRecursively()
 
-        // ③ 最后一步才写版本号
-        UpdateChecker.saveWebVersionCode(context, targetWebVersionCode)
         return Result(downloaded, targetWebVersionCode, true, if (downloaded == 0) "已是最新" else "已更新 $downloaded 个文件")
     }
 
@@ -355,26 +276,4 @@ object WebUpdater {
         }
     }
 
-    private fun copyAssetTree(context: Context, from: String, to: File) {
-        val assets = context.assets
-        val children = assets.list(from) ?: return
-        if (children.isEmpty()) {
-            // 是文件
-            to.parentFile?.mkdirs()
-            assets.open(from).use { input -> FileOutputStream(to).use { input.copyTo(it) } }
-            return
-        }
-        to.mkdirs()
-        for (child in children) copyAssetTree(context, "$from/$child", File(to, child))
-    }
-
-    private fun copyTree(from: File, to: File) {
-        if (from.isFile) {
-            to.parentFile?.mkdirs()
-            from.copyTo(to, overwrite = true)
-            return
-        }
-        to.mkdirs()
-        from.listFiles()?.forEach { copyTree(it, File(to, it.name)) }
-    }
 }

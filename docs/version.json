@@ -5,7 +5,7 @@
   "updatedAt": "2026-12-10",
   "entry": "index.html",
   "webNote": "网页热更新 45：网页与 APK 下载优先使用 cdn.gh-proxy.org，保留原有镜像。包含网页 44 的可拖动内容区滚动条与底栏滚动修复。资源版本号 v117。",
-  "note": "webVersionCode 只增不减；它必须大于 App 内置的网页版本号才会触发热更新。apkVersionCode 决定是否提示装新包。",
+  "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
     "https://gh.dpik.top/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
@@ -19,10 +19,10 @@
     ""
   ],
   "apkUrlTemplate": "https://github.com/DogOfFurina114514/HomeworkShower/releases/download/{version}/HomeworkShower_{version}.apk",
-  "apkVersion": "26.1.2",
-  "apkVersionCode": 260102,
+  "apkVersion": "26.1.3",
+  "apkVersionCode": 260103,
   "apkMandatory": false,
-  "apkNotes": "26.1.2（可选更新）：修复下载进度刷新时的全屏闪烁，改用 M3 波浪进度条和字体。网页更新按已校验文件数计算进度。缩小安装包，内置网页版 44。",
+  "apkNotes": "26.1.3（可选更新）：安装包缩小至 1 MB 以内，不再内置网页。首次启动联网下载并校验完整版，之后复用本地资源。保留 M3 加载动画和波浪进度条。",
   "manifestUrl": "https://homework.fucku.top/manifest.json",
   "fallback": {
     "supabaseUrl": "https://kmzcebxhewlihgqzfaqw.supabase.co",
