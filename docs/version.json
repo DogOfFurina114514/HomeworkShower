@@ -1,10 +1,10 @@
 {
-  "webVersion": "46",
-  "webVersionCode": 46,
-  "assetVersion": "v122",
+  "webVersion": "47",
+  "webVersionCode": 47,
+  "assetVersion": "v123",
   "updatedAt": "2026-12-16",
   "entry": "index.html",
-  "webNote": "网页热更新 46：开屏加载提示统一为「正在载入页面…」，首次打开且静态缓存尚未就绪时显示「首次加载可能需要一点时间」，加载完成后自动隐藏。同一批次包含同文档切页（地址栏同步、前进后退、左右过渡遮罩）、自定义光标、页面生命周期清理与静态缓存后台预热补全。资源版本号 v122。",
+  "webNote": "网页热更新 47：修复首访加载失败与资源失败不重试。① Service Worker 不再在首访接管页面时抢跑预热全部文件，缓存未命中直接走网络，加载完成后再后台补全缓存，并放宽大文件下载超时。② 脚本、样式、路由 HTML、底栏图标与作业图片加载失败会自动退避重试，不再直接留下破图或空位。③ 修复同文档切页替换 footer 后 data-hs-src 图标丢失 src 的问题，App 本地加载同样生效。④ 首次加载提示改为持久状态：失败或中断后重试仍显示，直到完整成功一次才移除。资源版本号 v123。",
   "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",

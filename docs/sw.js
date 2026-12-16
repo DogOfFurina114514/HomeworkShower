@@ -47,6 +47,11 @@ function entryKey(file) {
   return url.href;
 }
 
+function downloadTimeout(file) {
+  const bytes = Number(file && file.bytes) || 0;
+  return Math.max(60000, Math.min(240000, Math.ceil(bytes / 20)));
+}
+
 async function timedRead(url, options, ms, consume) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -67,7 +72,7 @@ function saveAsset(file, release, refresh = false) {
       if (saved) return saved;
       const url = new URL(file.path, scope);
       url.search = release.tag;
-      return timedRead(url, { cache: refresh ? "reload" : "default" }, 30000, async (response) => {
+      return timedRead(url, { cache: refresh ? "reload" : "default" }, downloadTimeout(file), async (response) => {
         const bytes = await response.clone().arrayBuffer();
         const digest = new Uint8Array(await crypto.subtle.digest("SHA-256", bytes));
         const hash = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
@@ -92,7 +97,9 @@ function warmRelease(release) {
   if (!release) return Promise.resolve();
   if (warmJobs.has(release.tag)) return warmJobs.get(release.tag);
   const files = [...release.paths.values()].filter((file) => included(file.path));
-  const job = pool(files, (file) => saveAsset(file, release, true).catch(() => {}))
+  // 页面刚加载过的文件优先复用 HTTP 缓存；确实没有或校验失败时再强制重下。
+  const job = pool(files, (file) =>
+    saveAsset(file, release).catch(() => saveAsset(file, release, true)).catch(() => {}))
     .finally(() => warmJobs.delete(release.tag));
   warmJobs.set(release.tag, job);
   return job;
@@ -142,25 +149,21 @@ function fileFor(path, release) {
 }
 
 async function serve(request, url) {
-  const saved = await releases();
+  // 只读已落盘清单，首访/未缓存时直接走网络，不等待整文件下载校验再回给页面。
+  const saved = await readCatalog();
   const tag = request.mode !== "navigate" && /^\?v\d+$/.test(url.search) ? url.search.slice(1) : "";
   const release = tag ? saved.find((item) => item.tag === tag) : saved[0];
   if (!release) return fetch(request);
   const file = fileFor(url.pathname, release);
   if (!file || !included(file.path)) return fetch(request);
   try {
-    return await saveAsset(file, release);
+    const cache = await store;
+    const hit = await cache.match(entryKey(file), { ignoreVary: true });
+    if (hit) return hit;
   } catch (error) {
-    // An uncached page can be newer on the server while its release is still staging.
-    if (request.mode === "navigate") {
-      const [latest] = await checkForUpdate();
-      if (latest && latest.manifest.versionCode > release.manifest.versionCode) {
-        const replacement = fileFor(url.pathname, latest);
-        if (replacement && included(replacement.path)) return saveAsset(replacement, latest);
-      }
-    }
-    throw error;
+    /* 缓存不可用时退回网络 */
   }
+  return fetch(request);
 }
 
 self.addEventListener("fetch", (event) => {
@@ -176,7 +179,9 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("message", (event) => {
   const { data } = event;
   if (data?.type === "hs-check") {
-    event.waitUntil(checkForUpdate().then((saved) => warmRelease(saved[0])));
+    // 首访接管页面时只检查清单，不并发预热全部文件，避免和首屏抢带宽。
+    event.waitUntil(checkForUpdate());
+    return;
   }
   if (data?.type !== "hs-warm") return;
   event.waitUntil(releases().then(async (saved) => {
@@ -189,7 +194,7 @@ self.addEventListener("message", (event) => {
           .filter((file) => file && included(file.path))
       : [];
     if (priority.length) {
-      await pool(priority, (file) => saveAsset(file, release, true).catch(() => {}));
+      await pool(priority, (file) => saveAsset(file, release).catch(() => {}));
     }
     await warmRelease(release);
   }));

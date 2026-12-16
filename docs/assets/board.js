@@ -2521,11 +2521,20 @@ const duePickerEl = document.getElementById("edit-due-picker");
       return Math.round((today - then) / 86400000);
     }
 
+    const IMAGE_RETRY_DELAYS = [500, 1000, 2000, 4000];
+    const imageRetryUrl = (url, attempt) => {
+      const hashIndex = url.indexOf("#");
+      const hash = hashIndex >= 0 ? url.slice(hashIndex) : "";
+      let clean = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
+      clean = clean.replace(/([?&])hs-retry=\d+/g, "$1").replace(/[?&]$/, "");
+      return clean + (clean.indexOf("?") >= 0 ? "&" : "?") + "hs-retry=" + attempt + hash;
+    };
+
     /**
      * 图片加载失败时分两种，别让用户误会：
      *   - 很久以前的图片：桶是 1 GB 上限，装不下时会从最早的日期开始清理，
      *     所以老图 404 基本就是被清掉了 → 「图片已过期」；
-     *   - 近期图片：多半只是网络/临时故障 → 「图片加载失败」并可以点一下重试。
+     *   - 近期图片：多半只是网络/临时故障 → 先自动退避重试，全部失败才给手动重试占位。
      *
      * 注意图片的 error 事件不冒泡，必须用捕获阶段监听。
      */
@@ -2537,8 +2546,21 @@ const duePickerEl = document.getElementById("edit-due-picker");
         if (image.dataset.failedPlaceholder === "1") return;
 
         const url = image.currentSrc || image.src || "";
+        if (!url) return;
         const age = daysSince(imageOwnDate(url));
         const expired = age > IMAGE_KEEP_DAYS;
+
+        const retryable = !expired && !/^(?:data|blob):/i.test(url);
+        const retryCount = Number(image.dataset.retryCount || "0");
+        if (retryable && retryCount < IMAGE_RETRY_DELAYS.length) {
+          image.dataset.retryCount = String(retryCount + 1);
+          image.style.visibility = "hidden";
+          window.setTimeout(() => {
+            if (!image.isConnected) return;
+            image.src = imageRetryUrl(url, retryCount + 1);
+          }, IMAGE_RETRY_DELAYS[retryCount]);
+          return;
+        }
 
         const box = document.createElement("span");
         box.className = expired ? "image-expired" : "image-failed";
@@ -2557,13 +2579,24 @@ const duePickerEl = document.getElementById("edit-due-picker");
       },
       true,
     );
+    boardEl.addEventListener(
+      "load",
+      (event) => {
+        const image = event.target;
+        if (!(image instanceof HTMLImageElement)) return;
+        if (!image.dataset.retryCount) return;
+        delete image.dataset.retryCount;
+        image.style.visibility = "";
+      },
+      true,
+    );
 
     /** 点「加载失败」的占位块 = 重试 */
     const retryImage = (target) => {
       const box = target.closest(".image-failed");
       if (!box || !box.dataset.retrySrc) return false;
       const image = document.createElement("img");
-      image.src = box.dataset.retrySrc;
+      image.src = imageRetryUrl(box.dataset.retrySrc, Date.now());
       image.alt = "作业图片";
       box.replaceWith(image);
       return true;

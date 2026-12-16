@@ -13,6 +13,7 @@
 
   var waiting = [];
   var router = null;
+  var FIRST_LOAD_KEY = "hs-first-load-state";
   var boot = window.hsBoot = {
     active: true,
     limit: limit,
@@ -125,31 +126,149 @@
     });
   }
 
-  function resource(file, kind, ms, temporary) {
-    var node = document.createElement(kind === "style" ? "link" : "script");
+  var RESOURCE_MAX_ATTEMPTS = 4;
+  var RESOURCE_RETRY_DELAYS = [500, 1200, 2500];
+  var RESOURCE_TIMEOUT = 90000;
+  var IMAGE_RETRY_DELAYS = [500, 1000, 2000, 4000, 8000];
+
+  function withRetryParam(url, attempt) {
+    if (attempt <= 1) return url;
+    var hashIndex = url.indexOf("#");
+    var hash = hashIndex >= 0 ? url.slice(hashIndex) : "";
+    var clean = hashIndex >= 0 ? url.slice(0, hashIndex) : url;
+    clean = clean.replace(/([?&])hs-retry=\d+/g, "$1").replace(/[?&]$/, "");
+    return clean + (clean.indexOf("?") >= 0 ? "&" : "?") + "hs-retry=" + attempt + hash;
+  }
+
+  function resource(file, kind, ms, temporary, attempts) {
     var url = base + file + version;
-    if (kind === "style") {
-      node.rel = "stylesheet";
-      node.href = url;
-    } else {
-      node.async = kind === "async-script"; // Only standalone scripts may bypass dependency order.
-      node.src = url;
-    }
-    return limit(new Promise(function (resolve, reject) {
-      node.onload = function () {
-        if (temporary && kind !== "style" && node.parentNode) node.parentNode.removeChild(node);
-        resolve();
-      };
-      node.onerror = function () { reject(new Error("Cannot load " + file)); };
-      document.head.appendChild(node);
-    }), ms || 30000).catch(function (error) {
-      if (node.parentNode) node.parentNode.removeChild(node);
-      throw error;
+    var timeoutMs = ms || RESOURCE_TIMEOUT;
+    var maxAttempts = attempts || RESOURCE_MAX_ATTEMPTS;
+    return new Promise(function (resolve, reject) {
+      var attempt = 0;
+      var settled = false;
+
+      function load() {
+        if (settled) return;
+        attempt += 1;
+        var active = true;
+        var node = document.createElement(kind === "style" ? "link" : "script");
+        var nodeUrl = withRetryParam(url, attempt);
+        if (kind === "style") {
+          node.rel = "stylesheet";
+          node.href = nodeUrl;
+        } else {
+          node.async = kind === "async-script"; // Only standalone scripts may bypass dependency order.
+          node.src = nodeUrl;
+        }
+
+        function detach() {
+          window.clearTimeout(timer);
+          node.onload = null;
+          node.onerror = null;
+          if (node.parentNode) node.parentNode.removeChild(node);
+        }
+
+        function done() {
+          if (!active || settled) return;
+          active = false;
+          window.clearTimeout(timer);
+          node.onload = null;
+          node.onerror = null;
+          if (temporary && kind !== "style" && node.parentNode) node.parentNode.removeChild(node);
+          settled = true;
+          resolve();
+        }
+
+        function fail(error) {
+          if (!active || settled) return;
+          active = false;
+          detach();
+          if (attempt >= maxAttempts) {
+            settled = true;
+            reject(error);
+            return;
+          }
+          var delay = RESOURCE_RETRY_DELAYS[Math.min(attempt - 1, RESOURCE_RETRY_DELAYS.length - 1)];
+          window.setTimeout(load, delay);
+        }
+
+        var timer = window.setTimeout(function () {
+          fail(new Error("Cannot load " + file));
+        }, timeoutMs);
+        node.onload = done;
+        node.onerror = function () { fail(new Error("Cannot load " + file)); };
+        document.head.appendChild(node);
+      }
+
+      load();
     });
   }
 
+  function loadRetryingImage(image, url) {
+    var attempt = 0;
+
+    function start() {
+      if (!document.documentElement.contains(image)) return;
+      attempt += 1;
+      image.src = withRetryParam(url, attempt);
+    }
+
+    image.addEventListener("load", function () {
+      image.style.visibility = "";
+      image.removeAttribute("data-hs-image-failed");
+    });
+    image.addEventListener("error", function () {
+      if (!document.documentElement.contains(image)) return;
+      if (attempt >= IMAGE_RETRY_DELAYS.length + 1) {
+        image.style.visibility = "";
+        image.setAttribute("data-hs-image-failed", "1");
+        return;
+      }
+      image.style.visibility = "hidden";
+      var delay = IMAGE_RETRY_DELAYS[Math.min(attempt - 1, IMAGE_RETRY_DELAYS.length - 1)];
+      window.setTimeout(start, delay);
+    });
+    image.__hsRetryImage = function () {
+      image.removeAttribute("data-hs-image-failed");
+      image.style.visibility = "hidden";
+      attempt = 0;
+      start();
+    };
+    image.style.visibility = "hidden";
+    start();
+  }
+
+  function hydrateLocalImages(root) {
+    var images = (root || document).querySelectorAll("img[data-hs-src]");
+    for (var i = 0; i < images.length; i++) {
+      var image = images[i];
+      if (image.getAttribute("data-hs-hydrated") === "1") continue;
+      image.setAttribute("data-hs-hydrated", "1");
+      loadRetryingImage(image, base + image.getAttribute("data-hs-src") + version);
+    }
+  }
+
+  function retryFailedLocalImages() {
+    var images = document.querySelectorAll("img[data-hs-image-failed]");
+    for (var i = 0; i < images.length; i++) {
+      if (typeof images[i].__hsRetryImage === "function") images[i].__hsRetryImage();
+    }
+  }
+
+  function sequence(items, loader) {
+    var chain = Promise.resolve();
+    for (var i = 0; i < items.length; i++) {
+      (function (item) {
+        chain = chain.then(function () { return loader(item); });
+      })(items[i]);
+    }
+    return chain;
+  }
+
+  // 必须按依赖顺序执行：前面的脚本失败重试时，后面的脚本不能抢先运行。
   function scripts(files) {
-    return Promise.all(files.map(function (file) { return resource(file, "script"); }));
+    return sequence(files, function (file) { return resource(file, "script"); });
   }
 
   function staticCacheSw() {
@@ -159,6 +278,22 @@
     if (!sw || !window.isSecureContext || host === "appassets.androidplatform.net" ||
         (dev && !/[?&]cache=1(?:&|$)/.test(location.search))) return null;
     return sw;
+  }
+
+  function readFirstLoadState() {
+    try {
+      return window.localStorage.getItem(FIRST_LOAD_KEY) || "";
+    } catch (error) {
+      return "";
+    }
+  }
+
+  function writeFirstLoadState(value) {
+    try {
+      window.localStorage.setItem(FIRST_LOAD_KEY, value);
+    } catch (error) {
+      /* 无痕模式或存储被禁用时退回缓存状态判断 */
+    }
   }
 
   // 静态缓存是否已经完整落地。null = 当前环境不走静态缓存（App 本地资源 / 本地开发）。
@@ -233,7 +368,10 @@
     }
     boot.warm = function () { send("hs-warm"); };
     function check() { send("hs-check"); }
-    window.addEventListener("online", check);
+    window.addEventListener("online", function () {
+      check();
+      if (!boot.active && boot.warm) boot.warm();
+    });
     document.addEventListener("visibilitychange", function () { if (!document.hidden) check(); });
     window.setInterval(function () { if (!document.hidden) check(); }, 180000);
 
@@ -255,17 +393,19 @@
   }
 
   function loadTheme() {
-    var styles = [resource("assets/holiday-skins.css", "style")];
+    var styles = ["assets/holiday-skins.css"];
     if (page === "index" || page === "timemachine" || page === "holidays") {
-      styles.push(resource("assets/holidays.css", "style"));
+      styles.push("assets/holidays.css");
     }
-    return Promise.all(styles.concat(scripts(["assets/config.js", "assets/holiday-dates.js", "assets/holidays.js"])))
-      .then(function () { return limit(window.hsHolidays.mount(), 20000); });
+    return Promise.all([
+      sequence(styles, function (file) { return resource(file, "style"); }),
+      scripts(["assets/config.js", "assets/holiday-dates.js", "assets/holidays.js"])
+    ]).then(function () { return limit(window.hsHolidays.mount(), 20000); });
   }
 
   function showMaterialLoader(splash, indicator) {
     if (edition !== "full") return;
-    return resource("vendor/m3e-loader.js", "async-script", 8000).then(function () {
+    return resource("vendor/m3e-loader.js", "async-script", 8000, false, 2).then(function () {
       if (!customElements.get("m3e-loading-indicator")) return;
       var material = document.createElement("m3e-loading-indicator");
       indicator.appendChild(material);
@@ -287,14 +427,13 @@
   }
 
   function loadPage() {
-    var icons = document.querySelectorAll("img[data-hs-src]");
-    for (var i = 0; i < icons.length; i++) icons[i].src = base + icons[i].getAttribute("data-hs-src");
+    hydrateLocalImages(document);
     var styles = [];
     var files = ["assets/content-scrollbar.js"];
     var badge = page === "index" || (edition === "simple" && /^(auth|login|publish)$/.test(page));
     if (edition === "full") {
-      styles.push(resource("assets/app.css", "style"));
-      styles.push(resource("assets/cursor.css", "style"));
+      styles.push("assets/app.css");
+      styles.push("assets/cursor.css");
       files.push("vendor/m3e.js", "vendor/supabase.js", "assets/client.js");
       files.push("assets/" + (page === "index" || page === "timemachine" ? "board" :
         page === "holidays" ? "holiday-management" : page) + ".js");
@@ -304,9 +443,9 @@
       if (page === "holidays") files.push("assets/holiday-management.js");
       files.push("simple/core.js");
     }
-    if (badge) styles.push(resource("assets/status-widget.css", "style"));
+    if (badge) styles.push("assets/status-widget.css");
     // Page initialization can measure layout, so complete the CSS before running those scripts.
-    return Promise.all(styles).then(function () {
+    return sequence(styles, function (file) { return resource(file, "style"); }).then(function () {
       if (badge) files.push("assets/status-widget.js");
       return scripts(files);
     }).then(function () {
@@ -390,18 +529,30 @@
 
   function fetchRouteDocument(routePage) {
     var fileUrl = new URL(routePage + ".html", base).href;
-    return fetch(fileUrl, {
-      credentials: "same-origin",
-      cache: "no-cache",
-      headers: { Accept: "text/html" }
-    }).then(function (response) {
-      if (!response.ok) throw new Error("Page " + routePage + " returned " + response.status);
-      return response.text();
-    }).then(function (source) {
-      var parsed = new DOMParser().parseFromString(source, "text/html");
-      if (!parsed.querySelector("body > m3e-theme")) throw new Error("Page " + routePage + " has no theme");
-      return parsed;
-    });
+    var attempt = 0;
+
+    function load() {
+      attempt += 1;
+      return fetch(withRetryParam(fileUrl, attempt), {
+        credentials: "same-origin",
+        cache: "no-cache",
+        headers: { Accept: "text/html" }
+      }).then(function (response) {
+        if (!response.ok) throw new Error("Page " + routePage + " returned " + response.status);
+        return response.text();
+      }).then(function (source) {
+        var parsed = new DOMParser().parseFromString(source, "text/html");
+        if (!parsed.querySelector("body > m3e-theme")) throw new Error("Page " + routePage + " has no theme");
+        return parsed;
+      }).catch(function (error) {
+        if (attempt >= 3) throw error;
+        return new Promise(function (resolve) {
+          window.setTimeout(resolve, attempt === 1 ? 500 : 1200);
+        }).then(load);
+      });
+    }
+
+    return load();
   }
 
   function ensureRouteStyle(file) {
@@ -415,12 +566,12 @@
   }
 
   function ensureRouteStyles(routePage) {
-    var loads = [];
+    var files = [];
     if (routePage === "index" || routePage === "timemachine" || routePage === "holidays") {
-      loads.push(ensureRouteStyle("assets/holidays.css"));
+      files.push("assets/holidays.css");
     }
-    if (routePage === "index") loads.push(ensureRouteStyle("assets/status-widget.css"));
-    return Promise.all(loads);
+    if (routePage === "index") files.push("assets/status-widget.css");
+    return sequence(files, function (file) { return ensureRouteStyle(file); });
   }
 
   function createTransitionLayer() {
@@ -690,6 +841,7 @@
     boot.beginPage(routePage);
     var inlineScripts = collectInlineScripts(doc);
     replaceRouteDom(doc);
+    hydrateLocalImages(document);
     currentRoutePage = routePage;
     if (historyMode === "push") {
       history.pushState({ hsRoute: routePage }, "", url.pathname + url.search + url.hash);
@@ -903,11 +1055,20 @@
     var retry = splash.querySelector(".hs-splash__retry");
     retry.onclick = function () { location.reload(); };
 
-    checkStaticCache().then(function (cached) {
-      if (cached !== false || !hint) return;
-      if (splash.classList.contains("is-done") || splash.classList.contains("is-error")) return;
-      hint.hidden = false;
-    }).catch(function () {});
+    if (readFirstLoadState() !== "ok") {
+      checkStaticCache().then(function (cached) {
+        if (cached === null) return;
+        var state = readFirstLoadState();
+        if (state === "ok") return;
+        if (cached === false && state !== "pending") {
+          state = "pending";
+          writeFirstLoadState("pending");
+        }
+        if (state !== "pending" && cached !== false) return;
+        if (splash.classList.contains("is-done") || splash.classList.contains("is-error")) return;
+        if (hint) hint.hidden = false;
+      }).catch(function () {});
+    }
 
     Promise.resolve().then(setupCache).then(function () {
       var theme = loadTheme().then(function () {
@@ -920,6 +1081,7 @@
     }).then(function () {
       return setLoadingSuccess(splash, "\u52a0\u8f7d\u5b8c\u6210");
     }).then(function () {
+      if (staticCacheSw()) writeFirstLoadState("ok");
       boot.active = false;
       root.classList.add("hs-splash-exiting");
       root.classList.remove("hs-booting");
@@ -934,6 +1096,7 @@
       if (boot.warm) boot.warm();
     }).catch(function (error) {
       if (window.console) console.error("[HomeworkShower]", error);
+      if (staticCacheSw() && readFirstLoadState() !== "ok") writeFirstLoadState("pending");
       splash.classList.add("is-error");
       indicator.hidden = true;
       if (hint) hint.hidden = true;
@@ -943,6 +1106,7 @@
     });
   }
 
+  window.addEventListener("online", retryFailedLocalImages);
   if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", start);
   else start();
 })();
