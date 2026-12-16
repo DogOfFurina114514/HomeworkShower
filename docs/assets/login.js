@@ -9,6 +9,11 @@
  */
 (function () {
   const { client } = hs;
+  const pageScope = window.hsBoot && window.hsBoot.page;
+  const pageListen = (target, type, handler, options) => {
+    if (pageScope && pageScope.on) pageScope.on(target, type, handler, options);
+    else target.addEventListener(type, handler, options);
+  };
   const VERIFY_REDIRECT = new URL("auth.html", location.href).href;
 
   const loginTab = document.getElementById("tab-login");
@@ -153,7 +158,7 @@
     showVerifyMessage("");
     if (authCard) authCard.inert = true;
     verifyDialog.show();
-    document.addEventListener("keydown", onDialogKeydown, true);
+    pageListen(document, "keydown", onDialogKeydown, true);
     window.setTimeout(() => verifyResend.focus(), 60);
   }
 
@@ -205,7 +210,7 @@
       showMessage(text.includes("invalid login credentials") ? "邮箱或密码不正确；如果刚注册，请先完成邮箱验证。" : `登录失败：${error.message}`);
       return;
     }
-    location.replace(nextUrl);
+    hs.navigate(nextUrl, { replace: true });
   }
 
   async function doRegister() {
@@ -235,7 +240,7 @@
     }
 
     if (data.session) {
-      location.replace(nextUrl);
+      hs.navigate(nextUrl, { replace: true });
       return;
     }
 
@@ -273,7 +278,7 @@
       history.back();
       return;
     }
-    location.assign("./");
+    hs.navigate("./");
   }
 
   document.getElementById("back-button")?.addEventListener("click", goBack);
@@ -283,12 +288,15 @@
   const ready = (async () => {
     const session = await hs.getSession();
     if (session) {
-      location.replace(nextUrl);
+      hs.navigate(nextUrl, { replace: true });
       return;
     }
-    client.auth.onAuthStateChange((event, nextSession) => {
-      if (event === "SIGNED_IN" && nextSession) location.replace(nextUrl);
+    const authChange = client.auth.onAuthStateChange((event, nextSession) => {
+      if (event === "SIGNED_IN" && nextSession) hs.navigate(nextUrl, { replace: true });
     });
+    if (pageScope && pageScope.add && authChange?.data?.subscription) {
+      pageScope.add(() => authChange.data.subscription.unsubscribe());
+    }
     switchTab("login", false);
   })();
   window.hsBoot?.waitFor(ready);

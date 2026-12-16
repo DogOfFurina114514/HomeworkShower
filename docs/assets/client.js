@@ -140,7 +140,7 @@
       const pageName = location.pathname.split("/").pop().replace(/\.html$/, "");
       const next = encodeURIComponent(pageName + location.search);
       // 登录页同样走 pageUrl，否则地址栏会显示 /login.html
-      location.replace(`${pageUrl("login")}?next=${next}`);
+      navigate(`${pageUrl("login")}?next=${next}`, { replace: true });
       return null;
     }
     return session;
@@ -160,7 +160,7 @@
       return;
     }
     await client.auth.signOut();
-    location.replace(pageUrl("login"));
+    navigate(pageUrl("login"), { replace: true });
   }
 
   /** 只有发布者能发布作业 */
@@ -374,6 +374,16 @@
     return query ? clean + "?" + query : clean;
   }
 
+  function navigate(target, options = {}) {
+    const url = new URL(String(target), location.href).href;
+    if (window.hsBoot && typeof window.hsBoot.navigate === "function") {
+      return window.hsBoot.navigate(url, options);
+    }
+    if (options.replace) location.replace(url);
+    else location.assign(url);
+    return Promise.resolve(false);
+  }
+
   /**
    * 顶栏按钮的排布策略：**先换行，两行都放不下才缩小**（最多缩到 75%）。
    *
@@ -474,9 +484,16 @@
    * 主题变量挂在 :root 上（已验证），移出 m3e-theme 后取色不受影响。
    */
   function moveFixedOverlaysToBody() {
+    const page = window.hsBoot && window.hsBoot.page;
     for (const id of ["image-lightbox"]) {
       const el = document.getElementById(id);
-      if (el && el.parentElement !== document.body) document.body.appendChild(el);
+      if (!el || el.parentElement === document.body) continue;
+      document.body.appendChild(el);
+      if (page && page.add) {
+        page.add(() => {
+          if (el.parentNode === document.body) el.remove();
+        });
+      }
     }
   }
 
@@ -531,14 +548,70 @@
     ) !== null;
   }
 
+  function createEventScope() {
+    const controller = "AbortController" in window ? new AbortController() : null;
+    const listeners = [];
+    const disposers = [];
+    let disposed = false;
+
+    function listen(target, type, handler, options) {
+      let opts = options;
+      if (controller) {
+        if (typeof options === "boolean") {
+          opts = { capture: options, signal: controller.signal };
+        } else {
+          opts = { ...(options || {}), signal: controller.signal };
+        }
+      }
+      target.addEventListener(type, handler, opts);
+      listeners.push([target, type, handler, options]);
+    }
+
+    return {
+      listen,
+      add(fn) {
+        if (typeof fn === "function") disposers.push(fn);
+      },
+      isDisposed() {
+        return disposed;
+      },
+      dispose() {
+        if (disposed) return;
+        disposed = true;
+        if (controller) controller.abort();
+        while (listeners.length) {
+          const [target, type, handler, options] = listeners.pop();
+          try {
+            target.removeEventListener(type, handler, options);
+          } catch {
+            /* 节点已离开文档 */
+          }
+        }
+        while (disposers.length) {
+          try {
+            disposers.pop()();
+          } catch {
+            /* 清理失败不阻断页面切换 */
+          }
+        }
+      },
+    };
+  }
+
   function setupLicenseFooterDrawer() {
     const frame = document.querySelector("body > m3e-theme");
     if (!frame) return;
+    const scope = createEventScope();
     const footer = document.querySelector("body > .license-footer");
     if (!footer) {
       const update = window.hsContentScrollbar(document.scrollingElement || document.documentElement);
-      if ("ResizeObserver" in window) new ResizeObserver(update).observe(frame);
-      return;
+      if (update && update.destroy) scope.add(update.destroy);
+      if ("ResizeObserver" in window) {
+        const observer = new ResizeObserver(update);
+        observer.observe(frame);
+        scope.add(() => observer.disconnect());
+      }
+      return () => scope.dispose();
     }
 
     const boardHost = frame.querySelector("#holiday-stage") || frame.querySelector(":scope > main") || frame;
@@ -621,9 +694,19 @@
       isPinned: () => open || animating,
       onWheel: (delta) => handleWheel(delta, frame),
     });
+    if (updateScrollbar && updateScrollbar.destroy) scope.add(updateScrollbar.destroy);
+    scope.add(() => {
+      document.body.classList.remove("footer-drawer");
+      footer.classList.remove("is-open", "is-closed");
+      document.documentElement.style.removeProperty("--footer-shift");
+    });
+    scope.add(() => {
+      window.clearTimeout(animTimer);
+    });
 
     const bindWheel = (el) => {
-      el.addEventListener(
+      scope.listen(
+        el,
         "wheel",
         (event) => {
           if (pageModalOpen()) return;
@@ -639,7 +722,8 @@
     let touchY = 0;
     let touchHandled = false;
     const bindTouch = (el) => {
-      el.addEventListener(
+      scope.listen(
+        el,
         "touchstart",
         (event) => {
           touchY = event.touches[0].clientY;
@@ -647,7 +731,8 @@
         },
         { passive: true }
       );
-      el.addEventListener(
+      scope.listen(
+        el,
         "touchmove",
         (event) => {
           if (pageModalOpen()) return;
@@ -672,22 +757,22 @@
 
     let dialogScrollTop = null;
     const hasOpenDialog = () => Array.from(document.querySelectorAll("m3e-dialog")).some((dialog) => dialog.open);
-    document.addEventListener("opening", (event) => {
+    scope.listen(document, "opening", (event) => {
       if (event.target.tagName === "M3E-DIALOG" && !hasOpenDialog()) dialogScrollTop = frame.scrollTop;
     }, true);
-    document.addEventListener("closed", (event) => {
+    scope.listen(document, "closed", (event) => {
       if (event.target.tagName !== "M3E-DIALOG" || dialogScrollTop === null) return;
       frame.scrollTop = dialogScrollTop;
       if (!hasOpenDialog()) dialogScrollTop = null;
     }, true);
-    frame.addEventListener("scroll", () => {
+    scope.listen(frame, "scroll", () => {
       if (!open && !animating && dialogScrollTop !== null && hasOpenDialog()) {
         // Native modal focus can scroll an overflow-hidden ancestor programmatically.
         const position = Math.min(dialogScrollTop, frame.scrollHeight - frame.clientHeight);
         if (frame.scrollTop !== position) frame.scrollTop = position;
       }
     }, { passive: true });
-    window.addEventListener("resize", () => {
+    scope.listen(window, "resize", () => {
       // 底栏 max-height 是 70vh，视口变化时它的高度也会变，位移量得重算
       if (open) {
         document.documentElement.style.setProperty("--footer-shift", `${footerHeight()}px`);
@@ -711,29 +796,39 @@
         relayout();
       });
     };
+    scope.add(() => {
+      if (relayoutFrame) cancelAnimationFrame(relayoutFrame);
+      relayoutFrame = 0;
+    });
     if ("ResizeObserver" in window) {
-      new ResizeObserver(queueRelayout).observe(boardHost);
+      const observer = new ResizeObserver(queueRelayout);
+      observer.observe(boardHost);
+      scope.add(() => observer.disconnect());
     }
     if ("MutationObserver" in window) {
       // 卡片被移除时框架高度未必变（padding 补上了），但内容底部会变
-      new MutationObserver((changes) => {
+      const observer = new MutationObserver((changes) => {
         // The fixed-size log can update several times a second without moving the board.
         if (changes.some(({ target }) => !target.matches?.("[data-holiday-code-log]"))) queueRelayout();
-      }).observe(boardHost, {
+      });
+      observer.observe(boardHost, {
         childList: true,
         subtree: true,
       });
+      scope.add(() => observer.disconnect());
     }
 
     footer.classList.add("is-closed");
     document.documentElement.style.setProperty("--footer-shift", "0px");
     relayout();
+    return () => scope.dispose();
   }
 
   function setupTopbarFit() {
+    const scope = createEventScope();
     queueTopbarFit();
-    window.addEventListener("resize", queueTopbarFit);
-    window.addEventListener("orientationchange", queueTopbarFit);
+    scope.listen(window, "resize", queueTopbarFit);
+    scope.listen(window, "orientationchange", queueTopbarFit);
 
     // 顶栏按钮是各页面脚本异步填进去的（还有登录后才显示的按钮），
     // 所以内容一变就要重算。只盯 childList、不盯 attributes ——
@@ -741,20 +836,29 @@
     const bar = document.querySelector(".topbar");
     if (bar && "ResizeObserver" in window) {
       let width = bar.clientWidth;
-      new ResizeObserver(() => {
+      const observer = new ResizeObserver(() => {
         if (bar.clientWidth === width) return;
         width = bar.clientWidth;
         queueTopbarFit();
-      }).observe(bar);
+      });
+      observer.observe(bar);
+      scope.add(() => observer.disconnect());
     }
     if (bar && "MutationObserver" in window) {
-      new MutationObserver(queueTopbarFit).observe(bar, {
+      const observer = new MutationObserver(queueTopbarFit);
+      observer.observe(bar, {
         childList: true,
         subtree: true,
       });
+      scope.add(() => observer.disconnect());
     }
     // 字体加载完宽度会变，补一枪
-    if (document.fonts && document.fonts.ready) document.fonts.ready.then(queueTopbarFit);
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        if (!scope.isDisposed()) queueTopbarFit();
+      });
+    }
+    return () => scope.dispose();
   }
 
   function bindPickerField(field) {
@@ -782,16 +886,42 @@
     });
   }
 
-  if (document.readyState === "loading") {
-    document.addEventListener("DOMContentLoaded", () => {
-      setupTopbarFit();
-      moveFixedOverlaysToBody();
-      setupLicenseFooterDrawer();
-    }, { once: true });
-  } else {
-    setupTopbarFit();
+  let pageChromeCleanup = null;
+
+  function mountPageChrome() {
+    if (pageChromeCleanup) {
+      pageChromeCleanup();
+      pageChromeCleanup = null;
+    }
     moveFixedOverlaysToBody();
-    setupLicenseFooterDrawer();
+    const cleanups = [
+      setupTopbarFit(),
+      setupLicenseFooterDrawer(),
+    ].filter((cleanup) => typeof cleanup === "function");
+    let active = true;
+    const cleanup = () => {
+      if (!active) return;
+      active = false;
+      while (cleanups.length) {
+        try {
+          cleanups.pop()();
+        } catch (error) {
+          /* 清理失败不阻断页面切换 */
+        }
+      }
+      if (pageChromeCleanup === cleanup) pageChromeCleanup = null;
+    };
+    pageChromeCleanup = cleanup;
+    if (window.hsBoot && window.hsBoot.page && window.hsBoot.page.add) {
+      window.hsBoot.page.add(cleanup);
+    }
+    queueTopbarFit();
+  }
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", mountPageChrome, { once: true });
+  } else {
+    mountPageChrome();
   }
 
   window.hs = {
@@ -813,6 +943,8 @@
     bindPickerField,
     describeAuthError,
     pageUrl,
+    navigate,
+    mountPageChrome,
     roleLabel: (role) => ROLE_LABELS[role] || role,
   };
 

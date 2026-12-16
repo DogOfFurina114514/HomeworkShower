@@ -1292,6 +1292,39 @@ html body button {
   gap: 8px;
 }
 
+.publish__file-picker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.publish__file-picker m3e-button {
+  flex: none;
+}
+
+.publish__file-name {
+  min-width: 0;
+  overflow: hidden;
+  color: var(--md-sys-color-on-surface-variant, #3f484a);
+  font-size: 13px;
+  line-height: 1.5;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+@media (max-width: 520px) {
+  .publish__file-picker {
+    align-items: flex-start;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .publish__file-name {
+    max-width: 100%;
+  }
+}
+
 /* --------------------------------------------------- 9. 富文本编辑器 */
 
 .edit-form {

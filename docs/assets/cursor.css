@@ -1,0 +1,68 @@
+/* Fine-pointer rigid custom cursor. All geometry is driven from cursor.js. */
+
+#dot.hs-cursor-dot,
+.corner.hs-cursor-corner {
+  position: fixed;
+  inset: auto;
+  left: -100px;
+  top: -100px;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0;
+  mix-blend-mode: difference;
+  will-change: left, top, transform, opacity;
+}
+
+#dot.hs-cursor-dot {
+  z-index: 2147483647;
+  width: 4px;
+  height: 4px;
+  border-radius: 50%;
+  background: #fff;
+  color: #fff;
+  transform: translate(-50%, -50%);
+  transition: none;
+}
+
+#dot.hs-cursor-dot.is-text {
+  width: 2px;
+  height: 20px;
+  border-radius: 1px;
+}
+
+.corner.hs-cursor-corner {
+  z-index: 2147483646;
+  width: 12px;
+  height: 12px;
+  background: transparent;
+  border-top: 2px solid #fff;
+  border-left: 2px solid #fff;
+  transform: translate(-50%, -50%) rotate(var(--corner-rot, 0deg));
+  transform-origin: center;
+  transition: opacity 250ms ease;
+}
+
+html.hs-cursor-visible #dot.hs-cursor-dot,
+html.hs-cursor-visible .corner.hs-cursor-corner,
+#dot.hs-cursor-dot.is-visible,
+.corner.hs-cursor-corner.is-visible {
+  opacity: 1;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  html.hs-custom-cursor,
+  html.hs-custom-cursor body,
+  html.hs-custom-cursor body * {
+    cursor: none !important;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  #dot.hs-cursor-dot,
+  .corner.hs-cursor-corner {
+    display: none;
+  }
+}

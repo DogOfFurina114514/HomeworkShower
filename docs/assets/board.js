@@ -11,7 +11,24 @@
  */
 (function () {
   const { client } = hs;
+  const pageScope = window.hsBoot && window.hsBoot.page;
   const mode = document.body.dataset.boardMode === "date" ? "date" : "latest";
+
+  function pageListen(target, type, handler, options) {
+    if (pageScope && pageScope.on) pageScope.on(target, type, handler, options);
+    else target.addEventListener(type, handler, options);
+  }
+
+  function pageObserve(observer, target, options) {
+    if (pageScope && pageScope.observe) pageScope.observe(observer, target, options);
+    else observer.observe(target, options);
+    return observer;
+  }
+
+  function pageInterval(handler, ms) {
+    if (pageScope && pageScope.interval) return pageScope.interval(handler, ms);
+    return window.setInterval(handler, ms);
+  }
 
   const latestButton = document.getElementById("latest-button");
   const boardEl = document.getElementById("board");
@@ -707,8 +724,8 @@
     }, 150);
   }
 
-  if ("ResizeObserver" in window) new ResizeObserver(onViewportResize).observe(boardEl);
-  else window.addEventListener("resize", onViewportResize);
+  if ("ResizeObserver" in window) pageObserve(new ResizeObserver(onViewportResize), boardEl);
+  else pageListen(window, "resize", onViewportResize);
 
 
   /**
@@ -1573,7 +1590,7 @@
         </div>`;
       showStatus("");
       document.getElementById("prompt-login-button")?.addEventListener("click", () => {
-        location.assign(`login?next=${encodeURIComponent("timemachine")}`);
+        hs.navigate(`login?next=${encodeURIComponent("timemachine")}`);
       });
       return;
     }
@@ -1603,9 +1620,9 @@
     if (!profile) {
       // 未登录：右上角按钮变成「登录」，顶部给一条红色横幅
       if (accountButtonLabel) accountButtonLabel.textContent = "登录";
-      accountButton.addEventListener("click", () => location.assign(hs.pageUrl("login")));
+      accountButton.addEventListener("click", () => hs.navigate(hs.pageUrl("login")));
       if (loginBanner) loginBanner.hidden = false;
-      if (bannerLoginButton) bannerLoginButton.addEventListener("click", () => location.assign(hs.pageUrl("login")));
+      if (bannerLoginButton) bannerLoginButton.addEventListener("click", () => hs.navigate(hs.pageUrl("login")));
     } else {
       accountEmail.textContent = profile.email;
       accountRole.textContent = hs.roleLabel(profile.role);
@@ -1613,12 +1630,12 @@
       if (manageUsersButton) manageUsersButton.hidden = !hs.isPublisher(profile);
       if (manageHolidaysLink) {
         manageHolidaysLink.hidden = !hs.isPublisher(profile) || profile.banned;
-        manageHolidaysLink.addEventListener("click", () => location.assign(hs.pageUrl("holidays")));
+        manageHolidaysLink.addEventListener("click", () => hs.navigate(hs.pageUrl("holidays")));
       }
       const securityLink = document.getElementById("security-link");
       if (securityLink) {
         securityLink.hidden = false;
-        securityLink.addEventListener("click", () => location.assign(hs.pageUrl("security")));
+        securityLink.addEventListener("click", () => hs.navigate(hs.pageUrl("security")));
       }
       const themeDialog = document.getElementById("holiday-theme-dialog");
       const accountBar = accountButton.closest(".topbar");
@@ -1651,8 +1668,8 @@
         if (event.target === accountPanel && event.animationName === "hs-account-retract") finishClosing();
       });
       accountTray.hidden = false;
-      if ("ResizeObserver" in window) new ResizeObserver(sizeAccountPanel).observe(accountBar);
-      else window.addEventListener("resize", sizeAccountPanel);
+      if ("ResizeObserver" in window) pageObserve(new ResizeObserver(sizeAccountPanel), accountBar);
+      else pageListen(window, "resize", sizeAccountPanel);
       // Clicking a menu item in the sticky header must not scroll it to its layout position.
       accountPanel.addEventListener("pointerdown", (event) => {
         const item = event.target.closest("m3e-button");
@@ -1671,19 +1688,19 @@
       accountButton.addEventListener("click", () => {
         setAccountOpen(!accountOpen);
       });
-      document.addEventListener("click", (event) => {
+      pageListen(document, "click", (event) => {
         if (accountOpen && !event.target.closest(".account")) setAccountOpen(false);
       });
-      document.addEventListener("keydown", (event) => {
+      pageListen(document, "keydown", (event) => {
         if (event.key === "Escape" && accountOpen) returnToAccountButton();
       });
       logoutButton.addEventListener("click", () => void hs.signOut());
     }
 
     if (timemachineButton) {
-      timemachineButton.addEventListener("click", () => location.assign(hs.pageUrl(session ? "timemachine" : "login")));
+      timemachineButton.addEventListener("click", () => hs.navigate(hs.pageUrl(session ? "timemachine" : "login")));
     }
-    if (backButton) backButton.addEventListener("click", () => location.assign("./"));
+    if (backButton) backButton.addEventListener("click", () => hs.navigate("./"));
 
     // ---------- 选中与编辑/删除（只有发布者/管理员，且只有当天） ----------
 
@@ -2219,7 +2236,7 @@ const duePickerEl = document.getElementById("edit-due-picker");
       const onResize = () => {
         lightboxImage.style.transition = "";
       };
-      window.addEventListener("resize", onResize);
+      pageListen(window, "resize", onResize);
 
       lightboxCleanup = () => {
         window.removeEventListener("resize", onResize);
@@ -2354,7 +2371,7 @@ const duePickerEl = document.getElementById("edit-due-picker");
         if (event.target === lightboxEl) closeLightbox();
       });
       // Esc 关闭
-      document.addEventListener("keydown", (event) => {
+      pageListen(document, "keydown", (event) => {
         if (event.key === "Escape" && !lightboxEl.hidden) closeLightbox();
       });
     }
@@ -2673,11 +2690,11 @@ const duePickerEl = document.getElementById("edit-due-picker");
       lastSync = now;
       void syncPermissions();
     }
-    window.setInterval(() => void syncPermissions(), 30000);
-    window.addEventListener("focus", () => void syncPermissions());
-    document.addEventListener("pointerdown", syncThrottled);
-    document.addEventListener("keydown", syncThrottled);
-    document.addEventListener("visibilitychange", () => {
+    pageInterval(() => void syncPermissions(), 30000);
+    pageListen(window, "focus", () => void syncPermissions());
+    pageListen(document, "pointerdown", syncThrottled);
+    pageListen(document, "keydown", syncThrottled);
+    pageListen(document, "visibilitychange", () => {
       if (!document.hidden) void syncPermissions();
     });
     // ---------- 管理用户（仅发布者） ----------
@@ -2742,6 +2759,9 @@ const duePickerEl = document.getElementById("edit-due-picker");
     document.getElementById("users-close")?.addEventListener("click", () => usersDialog?.hide());
 
     // ---------- 右下角编辑按钮 ----------
+    // 同文档切页时，旧页面的 fab-host 曾被挪到 body；先清掉任何遗留节点，避免重复堆叠。
+    const staleFabHosts = document.querySelectorAll("body > #fab-host");
+    for (let index = 0; index < staleFabHosts.length; index++) staleFabHosts[index].remove();
     const fabHost = document.getElementById("fab-host");
     const permissionDialog = document.getElementById("permission-dialog");
     const applyDialog = document.getElementById("apply-dialog");
@@ -2774,7 +2794,14 @@ const duePickerEl = document.getElementById("edit-due-picker");
     }
 
     // 把右下角按钮移出 <m3e-theme>：主题元素会建立包含块，导致 fixed 定位跟着页面滚动"飞"
-    if (fabHost && fabHost.parentElement !== document.body) document.body.appendChild(fabHost);
+    if (fabHost && fabHost.parentElement !== document.body) {
+      document.body.appendChild(fabHost);
+      if (pageScope && pageScope.add) {
+        pageScope.add(() => {
+          if (fabHost.parentNode === document.body) fabHost.remove();
+        });
+      }
+    }
 
     if (fabHost && mode === "latest") {
       if (profile && hs.canEditToday(profile)) {
@@ -2809,7 +2836,7 @@ const duePickerEl = document.getElementById("edit-due-picker");
           </m3e-fab-menu>`;
         document.getElementById("fab-new")?.addEventListener("click", () => openCreate());
         document.getElementById("fab-announcement")?.addEventListener("click", () => openAnnouncementCreate());
-        document.getElementById("fab-publish")?.addEventListener("click", () => location.assign(hs.pageUrl("publish")));
+        document.getElementById("fab-publish")?.addEventListener("click", () => hs.navigate(hs.pageUrl("publish")));
         document.getElementById("fab-save")?.addEventListener("click", () => {
           const subjects = [];
           for (const row of currentRows) {

@@ -20,6 +20,27 @@
     var pointerId;
     var travel = 0;
     var range = 0;
+    var controller = window.AbortController ? new AbortController() : null;
+    var listeners = [];
+
+    function listen(target, type, handler, options) {
+      var opts = options;
+      if (controller) {
+        if (typeof options === "boolean") {
+          opts = { capture: options, signal: controller.signal };
+        } else {
+          opts = {};
+          if (options) {
+            for (var key in options) {
+              if (Object.prototype.hasOwnProperty.call(options, key)) opts[key] = options[key];
+            }
+          }
+          opts.signal = controller.signal;
+        }
+      }
+      target.addEventListener(type, handler, opts);
+      listeners.push([target, type, handler, options]);
+    }
 
     function clamp(value, min, max) { return Math.max(min, Math.min(max, value)); }
     function isPinned() { return options.isPinned && options.isPinned(); }
@@ -56,48 +77,48 @@
     }
 
     if (window.PointerEvent && thumb.setPointerCapture) {
-      thumb.addEventListener("pointerdown", function (event) {
+      listen(thumb, "pointerdown", function (event) {
         if (!event.isPrimary || event.button !== 0 || isPinned()) return;
         pointerId = event.pointerId;
         startDrag(event.clientY);
         thumb.setPointerCapture(pointerId);
         event.preventDefault();
       });
-      thumb.addEventListener("pointermove", function (event) {
+      listen(thumb, "pointermove", function (event) {
         if (event.pointerId === pointerId) drag(event.clientY);
       });
-      thumb.addEventListener("lostpointercapture", endDrag);
+      listen(thumb, "lostpointercapture", endDrag);
     } else {
-      thumb.addEventListener("mousedown", function (event) {
+      listen(thumb, "mousedown", function (event) {
         if (event.button !== 0 || isPinned()) return;
         startDrag(event.clientY);
         event.preventDefault();
       });
-      window.addEventListener("mousemove", function (event) { drag(event.clientY); });
-      window.addEventListener("mouseup", endDrag);
-      window.addEventListener("blur", endDrag);
-      thumb.addEventListener("touchstart", function (event) {
+      listen(window, "mousemove", function (event) { drag(event.clientY); });
+      listen(window, "mouseup", endDrag);
+      listen(window, "blur", endDrag);
+      listen(thumb, "touchstart", function (event) {
         if (event.touches.length !== 1 || isPinned()) return;
         startDrag(event.touches[0].clientY);
         event.preventDefault();
       }, { passive: false });
-      thumb.addEventListener("touchmove", function (event) {
+      listen(thumb, "touchmove", function (event) {
         if (event.touches.length !== 1 || grabOffset === null) return;
         drag(event.touches[0].clientY);
         event.preventDefault();
       }, { passive: false });
-      thumb.addEventListener("touchend", endDrag);
-      thumb.addEventListener("touchcancel", endDrag);
+      listen(thumb, "touchend", endDrag);
+      listen(thumb, "touchcancel", endDrag);
     }
 
-    thumb.addEventListener("wheel", function (event) {
+    listen(thumb, "wheel", function (event) {
       if (event.ctrlKey || !event.deltaY) return;
       event.preventDefault();
       var delta = event.deltaY * (event.deltaMode === 1 ? 16 : event.deltaMode === 2 ? frame.clientHeight : 1);
       if (!options.onWheel || !options.onWheel(delta)) scrollTo(frame.scrollTop + delta);
     }, { passive: false });
 
-    thumb.addEventListener("keydown", function (event) {
+    listen(thumb, "keydown", function (event) {
       var top = frame.scrollTop;
       switch (event.key) {
         case "ArrowUp": top -= 40; break;
@@ -113,10 +134,23 @@
       else scrollTo(top);
     });
 
-    (frame === (document.scrollingElement || document.documentElement) ? window : frame)
-      .addEventListener("scroll", update, { passive: true });
-    window.addEventListener("resize", update);
+    var scrollTarget =
+      frame === (document.scrollingElement || document.documentElement) ? window : frame;
+    listen(scrollTarget, "scroll", update, { passive: true });
+    listen(window, "resize", update);
     update();
+    update.destroy = function () {
+      if (controller) controller.abort();
+      while (listeners.length) {
+        var item = listeners.pop();
+        try {
+          item[0].removeEventListener(item[1], item[2], item[3]);
+        } catch (error) {
+          /* 已随节点移除 */
+        }
+      }
+      if (bar.parentNode) bar.parentNode.removeChild(bar);
+    };
     return update;
   };
 })();

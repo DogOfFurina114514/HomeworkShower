@@ -11,6 +11,8 @@
   const formEl = document.getElementById("publish-form");
   const dateInput = document.getElementById("publish-date");
   const fileInput = document.getElementById("publish-file");
+  const fileButton = document.getElementById("publish-file-button");
+  const fileName = document.getElementById("publish-file-name");
   const textarea = document.getElementById("publish-json");
   const submitButton = document.getElementById("publish-submit");
   const messageEl = document.getElementById("message");
@@ -128,13 +130,27 @@
   fileInput.addEventListener("change", async () => {
     const file = fileInput.files && fileInput.files[0];
     if (!file) return;
+    fileButton.setAttribute("disabled", "");
+    fileName.textContent = "正在读取文件…";
+    fileName.title = "";
     try {
       textarea.value = await readFile(file);
+      fileName.textContent = file.name;
+      fileName.title = file.name;
       updatePreview();
       showMessage("");
     } catch (error) {
+      fileName.textContent = "读取失败，请重新选择";
       showMessage(error.message);
+    } finally {
+      fileButton.removeAttribute("disabled");
     }
+  });
+
+  fileButton.addEventListener("click", () => {
+    // 允许连续选择同一个文件，否则原生 input 不会再触发 change。
+    fileInput.value = "";
+    fileInput.click();
   });
 
   textarea.addEventListener("input", updatePreview);
@@ -143,7 +159,7 @@
     event.preventDefault();
     void doPublish();
   });
-  if (backButton) backButton.addEventListener("click", () => location.assign("./"));
+  if (backButton) backButton.addEventListener("click", () => hs.navigate("./"));
 
   const ready = (async () => {
     const session = await hs.requireSession();
@@ -152,7 +168,7 @@
     const profile = await hs.getProfile();
     if (!hs.isPublisher(profile)) {
       // 不是发布者：当作页面不存在，直接跳 404
-      location.replace(hs.pageUrl("404"));
+      hs.navigate(hs.pageUrl("404"), { replace: true });
       return;
     }
 

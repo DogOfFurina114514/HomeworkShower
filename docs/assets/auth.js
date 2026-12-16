@@ -71,7 +71,7 @@
   }
 
   continueButton.addEventListener("click", () => {
-    location.assign(continueButton.dataset.target || "./");
+    hs.navigate(continueButton.dataset.target || "./");
   });
 
   resendButton?.addEventListener("click", async () => {

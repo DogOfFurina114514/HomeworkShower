@@ -4,6 +4,7 @@ const store = caches.open(`hs-static-v1:${scope.pathname}`);
 const catalogKey = new URL("__hs_release__", scope);
 const excluded = new Set([".nojekyll", "CNAME", "manifest.json", "version.json", "sw.js"]);
 const inflight = new Map();
+const warmJobs = new Map();
 const included = (path) => !excluded.has(path);
 const manifestUrl = new URL("manifest.json", scope);
 let catalog;
@@ -87,6 +88,16 @@ async function pool(files, run) {
   }));
 }
 
+function warmRelease(release) {
+  if (!release) return Promise.resolve();
+  if (warmJobs.has(release.tag)) return warmJobs.get(release.tag);
+  const files = [...release.paths.values()].filter((file) => included(file.path));
+  const job = pool(files, (file) => saveAsset(file, release, true).catch(() => {}))
+    .finally(() => warmJobs.delete(release.tag));
+  warmJobs.set(release.tag, job);
+  return job;
+}
+
 function checkForUpdate() {
   if (update) return update;
   if (Date.now() - lastCheck < 30000) return readCatalog();
@@ -164,14 +175,22 @@ self.addEventListener("fetch", (event) => {
 
 self.addEventListener("message", (event) => {
   const { data } = event;
-  if (data?.type === "hs-check") event.waitUntil(checkForUpdate());
-  if (data?.type !== "hs-warm" || !Array.isArray(data.paths)) return;
-  event.waitUntil(releases().then((saved) => {
-    const release = saved.find((item) => item.tag === data.tag) || saved[0];
+  if (data?.type === "hs-check") {
+    event.waitUntil(checkForUpdate().then((saved) => warmRelease(saved[0])));
+  }
+  if (data?.type !== "hs-warm") return;
+  event.waitUntil(releases().then(async (saved) => {
+    const release = saved[0];
     if (!release) return;
-    const files = [...new Set(data.paths)].slice(0, 100).filter((path) =>
-      typeof path === "string" && path.startsWith(scope.pathname))
-      .map((path) => fileFor(path, release)).filter((file) => file && included(file.path));
-    return pool(files, (file) => saveAsset(file, release).catch(() => {}));
+    const priority = Array.isArray(data.paths)
+      ? [...new Set(data.paths)].slice(0, 100)
+          .filter((path) => typeof path === "string" && path.startsWith(scope.pathname))
+          .map((path) => fileFor(path, release))
+          .filter((file) => file && included(file.path))
+      : [];
+    if (priority.length) {
+      await pool(priority, (file) => saveAsset(file, release, true).catch(() => {}));
+    }
+    await warmRelease(release);
   }));
 });

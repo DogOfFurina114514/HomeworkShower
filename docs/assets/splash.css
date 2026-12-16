@@ -88,7 +88,7 @@ html:has(m3e-dialog[open], dialog[open], .lightbox:not([hidden]), :is(m3e-datepi
 
 #hs-splash {
   position: fixed;
-  z-index: 2147483647;
+  z-index: 2147483644;
   top: 0;
   right: 0;
   bottom: 0;
@@ -105,16 +105,27 @@ html:has(m3e-dialog[open], dialog[open], .lightbox:not([hidden]), :is(m3e-datepi
   color: var(--hs-splash-accent);
   font: 18px/1.4 system-ui, sans-serif;
   --hs-splash-accent: #006877;
-  transition: color 320ms ease-in-out, opacity 150ms ease-out;
+  transition: color 320ms ease-in-out;
 }
 
 #hs-splash[hidden],
-#hs-splash [hidden] {
+#hs-splash [hidden],
+#hs-page-transition[hidden],
+#hs-page-transition [hidden] {
   display: none !important;
 }
 
-#hs-splash [role="status"] {
+#hs-splash [role="status"],
+#hs-page-transition [role="status"] {
   color: #171d1e;
+}
+
+.hs-splash__hint {
+  max-width: 24em;
+  margin-top: -10px;
+  color: #5c6669;
+  font-size: 14px;
+  line-height: 1.45;
 }
 
 .hs-splash__title {
@@ -132,13 +143,81 @@ html:has(m3e-dialog[open], dialog[open], .lightbox:not([hidden]), :is(m3e-datepi
 }
 
 .hs-splash__indicator {
+  position: relative;
   display: grid;
   place-items: center;
   inline-size: 56px;
   block-size: 56px;
+  isolation: isolate;
 }
 
-#hs-splash m3e-loading-indicator {
+.hs-splash__indicator::before {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: 50%;
+  background: var(--hs-splash-accent, #006877);
+  opacity: 0;
+  transform: scale(0.55);
+  transition:
+    opacity 180ms ease,
+    transform 460ms cubic-bezier(0.2, 0, 0, 1);
+  content: "";
+}
+
+.hs-splash__indicator m3e-loading-indicator {
+  position: relative;
+  z-index: 1;
+  transform-origin: center;
+  transition:
+    opacity 160ms ease,
+    transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.hs-splash__check {
+  position: absolute;
+  z-index: 2;
+  width: 32px;
+  height: 32px;
+  fill: none;
+  stroke: #fff;
+  stroke-width: 3.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  opacity: 0;
+  transform: scale(0.72);
+  transition:
+    opacity 140ms ease,
+    transform 320ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.hs-splash__check path {
+  stroke-dasharray: 26;
+  stroke-dashoffset: 26;
+  transition: stroke-dashoffset 280ms cubic-bezier(0.2, 0, 0, 1) 80ms;
+}
+
+.hs-splash__indicator.is-success::before {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.hs-splash__indicator.is-success m3e-loading-indicator {
+  opacity: 0;
+  transform: scale(0.45);
+}
+
+.hs-splash__indicator.is-success .hs-splash__check {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.hs-splash__indicator.is-success .hs-splash__check path {
+  stroke-dashoffset: 0;
+}
+
+#hs-splash m3e-loading-indicator,
+#hs-page-transition m3e-loading-indicator {
   --m3e-loading-indicator-active-indicator-size: 38px;
   --m3e-loading-indicator-active-indicator-color: currentColor;
 }
@@ -156,9 +235,56 @@ html:has(m3e-dialog[open], dialog[open], .lightbox:not([hidden]), :is(m3e-datepi
 
 #hs-splash.is-done {
   pointer-events: none;
-  opacity: 0;
+  transform: translateX(100%);
+  transition: transform 520ms cubic-bezier(0.7, 0, 0.84, 0);
+  will-change: transform;
+}
+
+/* 同文档切页遮罩：左入、右出。进入先快后慢，退出先慢后快。 */
+#hs-page-transition {
+  position: fixed;
+  inset: 0;
+  z-index: 2147483645;
+  display: grid;
+  place-items: center;
+  box-sizing: border-box;
+  width: 100vw;
+  height: 100vh;
+  max-width: none;
+  max-height: none;
+  margin: 0;
+  padding: 20px 22px 16px;
+  padding: max(20px, env(safe-area-inset-top)) 22px max(16px, env(safe-area-inset-bottom));
+  border: 0;
+  overflow: hidden;
+  visibility: hidden;
+  pointer-events: none;
+  background: #fff;
+  color: var(--hs-splash-accent);
+  font: 18px/1.4 system-ui, sans-serif;
+  --hs-splash-accent: #006877;
+  transform: translateX(-100%);
+  transition: none;
+  will-change: transform;
+}
+
+#hs-page-transition:popover-open,
+#hs-page-transition.is-active {
+  visibility: visible;
+  pointer-events: auto;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  #hs-splash { transition: none; }
+  #hs-splash,
+  #hs-splash.is-done,
+  #hs-page-transition {
+    transition: none;
+  }
+
+  .hs-splash__indicator m3e-loading-indicator,
+  .hs-splash__indicator::before,
+  .hs-splash__check,
+  .hs-splash__check path {
+    transition: none;
+  }
 }

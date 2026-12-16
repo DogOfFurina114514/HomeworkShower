@@ -619,7 +619,10 @@
     var css = fragment.querySelector("style");
     var stage = document.getElementById("holiday-stage");
     var reset, nodes = [], update = function () {};
-    if (css) document.head.appendChild(css);
+    if (css) {
+      css.setAttribute("data-holiday-style", "1");
+      document.head.appendChild(css);
+    }
 
     if (stage && banner) {
       var title = fragment.querySelectorAll("[data-holiday-title]");
@@ -672,8 +675,8 @@
       remove: function () {
         document.documentElement.removeAttribute("data-holiday-page");
         if (reset) reset();
-        if (css) css.parentNode.removeChild(css);
-        nodes.forEach(function (node) { node.parentNode.removeChild(node); });
+        if (css && css.parentNode) css.parentNode.removeChild(css);
+        nodes.forEach(function (node) { if (node.parentNode) node.parentNode.removeChild(node); });
       }
     };
   }
@@ -735,6 +738,7 @@
   }
 
   var initialTheme;
+  var syncPageFn = null;
 
   function mount() {
     if (initialTheme) return initialTheme;
@@ -786,6 +790,18 @@
         }, function () { return paint(); });
     }
 
+    syncPageFn = function () {
+      if (mountedPage) {
+        mountedPage.remove();
+        mountedPage = null;
+        ++pageGeneration;
+      }
+      banner = document.getElementById("holiday-banner");
+      bindPreference(document.getElementById("holiday-theme-select"));
+      paintKey = "";
+      return paint();
+    };
+
     document.addEventListener("visibilitychange", function () { if (!document.hidden) refresh(); });
     window.addEventListener("pageshow", function (e) { if (e.persisted) refresh(); });
     window.addEventListener("online", refresh);
@@ -809,7 +825,8 @@
   window.hsHolidays = {
     mount: mount, bindPreference: bindPreference, setBoardDate: setBoardDate, today: today, builtIns: builtIns,
     resolveEvents: resolveEvents, localDateTime: localDateTime, parseLocalDateTime: parseLocalDateTime,
-    request: request
+    request: request,
+    syncPage: function () { return syncPageFn ? syncPageFn() : mount(); }
   };
 
   if (typeof document !== "undefined" && !window.hsBoot) {
