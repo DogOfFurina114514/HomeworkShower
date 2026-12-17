@@ -17,7 +17,7 @@ const OUT_DIR = join(ROOT, "supabase", "email-templates");
 
 const SITE = "HomeworkShower";
 const BRAND = "作业";
-const SITE_URL = "https://dogoffurina114514.github.io/HomeworkShower/";
+const SITE_URL = "https://homework.fucku.top/";
 
 const C = {
   bg: "#f5fafc",
@@ -190,7 +190,7 @@ if (process.argv.includes("--apply")) {
 
   const body = {
     site_url: SITE_URL,
-    uri_allow_list: `${SITE_URL}*,http://localhost:8080/*`,
+    uri_allow_list: "https://homework.fucku.top/*",
     mailer_autoconfirm: false,
     smtp_sender_name: SITE,
     ...Object.fromEntries(Object.entries(TEMPLATES).map(([name, t]) => [`mailer_subjects_${name}`, t.subject])),

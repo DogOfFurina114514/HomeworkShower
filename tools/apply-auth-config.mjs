@@ -24,7 +24,7 @@ if (!token || !ref) {
 }
 
 const SITE = "HomeworkShower";
-const SITE_URL = "https://dogoffurina114514.github.io/HomeworkShower/";
+const SITE_URL = "https://homework.fucku.top/";
 
 const TEMPLATE_NAMES = [
   "confirmation",
@@ -40,9 +40,9 @@ const TEMPLATE_NAMES = [
 const read = (name, ext) => readFileSync(join(TEMPLATE_DIR, `${name}.${ext}`), "utf8");
 
 const body = {
-  // 站点与回调白名单：邮件里的链接回到 Pages，本地调试用 8080
+  // 站点与回调白名单：邮件里的链接统一回到自定义域名
   site_url: SITE_URL,
-  uri_allow_list: `${SITE_URL}*,http://localhost:8080/*,http://127.0.0.1:8080/*`,
+  uri_allow_list: "https://homework.fucku.top/*",
 
   // 注册后必须验证邮箱
   mailer_autoconfirm: false,
