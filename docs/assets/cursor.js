@@ -64,6 +64,7 @@
   var my = window.innerHeight / 2;
   var hasPointer = false;
   var cursorVisible = false;
+  var snapOnPointer = true;
   var touchMode = false;
   var pointerInside = false;
   var lastTouchAt = -Infinity;
@@ -360,6 +361,13 @@
   function setCursorVisible(visible) {
     visible = !!visible;
     if (cursorVisible === visible) return;
+    if (visible) {
+      // 重新显示时直接落在当前指针位置，避免四角从上次隐藏前的位置飞过来。
+      snapCursorToPointer();
+    } else {
+      // focus/visibilitychange 可能先用旧坐标恢复显示，下一次真实指针事件仍要就地吸附。
+      snapOnPointer = true;
+    }
     cursorVisible = visible;
     root.classList.toggle("hs-cursor-visible", visible);
     for (var index = 0; index < cursorLayers.length; index++) {
@@ -387,6 +395,13 @@
     positionDot(mx, my);
   }
 
+  function snapCursorToPointer() {
+    cx = mx;
+    cy = my;
+    positionDot(mx, my);
+    renderCorners();
+  }
+
   function showForPointer(event) {
     touchMode = false;
     pointerInside = true;
@@ -394,6 +409,10 @@
     root.classList.remove("hs-cursor-touching");
     styleShadowRootsInPath(event);
     pointFromEvent(event);
+    if (snapOnPointer) {
+      snapCursorToPointer();
+      snapOnPointer = false;
+    }
     setCursorVisible(true);
   }
 

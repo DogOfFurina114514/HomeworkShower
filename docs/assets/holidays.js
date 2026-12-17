@@ -791,6 +791,9 @@
     }
 
     syncPageFn = function () {
+      // 时光机选中的日期只属于时光机当前页面；同文档切回首页或其他页面时清掉，
+      // 否则节日主题会继续停在之前选中的历史日期。
+      boardDate = "";
       if (mountedPage) {
         mountedPage.remove();
         mountedPage = null;

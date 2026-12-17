@@ -6,6 +6,12 @@
  */
 (function () {
   const { client } = hs;
+  const pageScope = window.hsBoot && window.hsBoot.page;
+
+  function pageListen(target, type, handler, options) {
+    if (pageScope && pageScope.on) pageScope.on(target, type, handler, options);
+    else target.addEventListener(type, handler, options);
+  }
 
   const gateEl = document.getElementById("gate");
   const formEl = document.getElementById("publish-form");
@@ -18,6 +24,24 @@
   const messageEl = document.getElementById("message");
   const previewEl = document.getElementById("preview");
   const backButton = document.getElementById("back-button");
+
+  const dropOverlay = document.createElement("div");
+  dropOverlay.className = "publish-drop-overlay";
+  dropOverlay.id = "publish-drop-overlay";
+  dropOverlay.hidden = true;
+  dropOverlay.setAttribute("aria-hidden", "true");
+  dropOverlay.innerHTML = `
+    <div class="publish-drop-overlay__card">
+      <svg class="publish-drop-overlay__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">
+        <path fill="currentColor" d="M9 16h6v-6h4l-7-7-7 7h4Zm-4 2h14v2H5Z" />
+      </svg>
+      <strong class="publish-drop-overlay__title">松开以添加</strong>
+      <span class="publish-drop-overlay__hint">JSON 文件</span>
+    </div>`;
+  document.body.appendChild(dropOverlay);
+  if (pageScope && pageScope.add) {
+    pageScope.add(() => dropOverlay.remove());
+  }
 
   function showMessage(text, isError = true) {
     messageEl.textContent = text;
@@ -44,6 +68,30 @@
       reader.onerror = () => reject(new Error("读取文件失败"));
       reader.readAsText(file, "utf-8");
     });
+  }
+
+  let fileReadGeneration = 0;
+  async function importFile(file) {
+    if (!file) return;
+    const generation = ++fileReadGeneration;
+    fileButton.setAttribute("disabled", "");
+    fileName.textContent = "正在读取文件…";
+    fileName.title = "";
+    try {
+      const text = await readFile(file);
+      if (generation !== fileReadGeneration) return;
+      textarea.value = text;
+      fileName.textContent = file.name || "已添加文件";
+      fileName.title = file.name || "";
+      updatePreview();
+      showMessage("");
+    } catch (error) {
+      if (generation !== fileReadGeneration) return;
+      fileName.textContent = "读取失败，请重新选择";
+      showMessage(error.message);
+    } finally {
+      if (generation === fileReadGeneration) fileButton.removeAttribute("disabled");
+    }
   }
 
   function updatePreview() {
@@ -127,30 +175,81 @@
     hs.toast("作业已发布");
   }
 
-  fileInput.addEventListener("change", async () => {
+  fileInput.addEventListener("change", () => {
     const file = fileInput.files && fileInput.files[0];
     if (!file) return;
-    fileButton.setAttribute("disabled", "");
-    fileName.textContent = "正在读取文件…";
-    fileName.title = "";
-    try {
-      textarea.value = await readFile(file);
-      fileName.textContent = file.name;
-      fileName.title = file.name;
-      updatePreview();
-      showMessage("");
-    } catch (error) {
-      fileName.textContent = "读取失败，请重新选择";
-      showMessage(error.message);
-    } finally {
-      fileButton.removeAttribute("disabled");
-    }
+    void importFile(file);
   });
 
   fileButton.addEventListener("click", () => {
     // 允许连续选择同一个文件，否则原生 input 不会再触发 change。
     fileInput.value = "";
     fileInput.click();
+  });
+
+  let dragDepth = 0;
+  function hasDraggedFiles(event) {
+    const transfer = event.dataTransfer;
+    if (!transfer) return false;
+    if (transfer.files && transfer.files.length) return true;
+    const items = transfer.items;
+    if (items) {
+      for (let index = 0; index < items.length; index += 1) {
+        if (items[index].kind === "file") return true;
+      }
+    }
+    const types = transfer.types;
+    if (types) {
+      for (let index = 0; index < types.length; index += 1) {
+        if (String(types[index]).toLowerCase() === "files") return true;
+      }
+    }
+    return false;
+  }
+
+  function setDropOverlayVisible(visible) {
+    dropOverlay.hidden = !visible;
+    dropOverlay.setAttribute("aria-hidden", String(!visible));
+  }
+
+  function clearDragState() {
+    dragDepth = 0;
+    setDropOverlayVisible(false);
+  }
+
+  pageListen(document, "dragenter", (event) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    dragDepth += 1;
+    setDropOverlayVisible(true);
+  });
+
+  pageListen(document, "dragover", (event) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+    if (dropOverlay.hidden) {
+      dragDepth = Math.max(dragDepth, 1);
+      setDropOverlayVisible(true);
+    }
+  });
+
+  pageListen(document, "dragleave", (event) => {
+    if (dropOverlay.hidden) return;
+    if (!event.relatedTarget) {
+      clearDragState();
+      return;
+    }
+    dragDepth = Math.max(0, dragDepth - 1);
+    if (!dragDepth) setDropOverlayVisible(false);
+  });
+
+  pageListen(document, "drop", (event) => {
+    if (!hasDraggedFiles(event)) return;
+    event.preventDefault();
+    clearDragState();
+    const file = event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0];
+    if (file) void importFile(file);
   });
 
   textarea.addEventListener("input", updatePreview);

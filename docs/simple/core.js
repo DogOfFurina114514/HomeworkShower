@@ -372,6 +372,14 @@
     ".card{max-width:460px;margin:24px auto;padding:24px;border:1px solid #bfc8cb;border-radius:24px;background:#eff4f6}",
     ".card h2{margin:0 0 14px;font-size:22px;font-weight:500}",
     ".card h2:not(:first-child){margin-top:22px}",
+    ".publish-drop-overlay{position:fixed;top:0;right:0;bottom:0;left:0;z-index:70;display:none;align-items:center;justify-content:center;padding:24px;pointer-events:none;background:rgba(12,18,20,.48);animation:hs-publish-drop-in .14s cubic-bezier(.2,0,0,1)}",
+    ".publish-drop-overlay:not([hidden]){display:flex}",
+    ".publish-drop-overlay__card{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%;max-width:420px;padding:28px 30px;border:2px dashed #006877;border-radius:24px;background:#e3e9eb;color:#171d1e;box-shadow:0 18px 60px rgba(0,0,0,.28);text-align:center}",
+    ".publish-drop-overlay__icon{width:48px;height:48px;color:#006877}",
+    ".publish-drop-overlay__title{font-size:22px;font-weight:600;line-height:1.3}",
+    ".publish-drop-overlay__hint{color:#3f484a;font-size:14px}",
+    "@keyframes hs-publish-drop-in{from{opacity:0}to{opacity:1}}",
+    "@media(prefers-reduced-motion:reduce){.publish-drop-overlay{animation:none}}",
     ".tabs{display:flex;gap:8px;margin:0 0 12px}.tabs .pill{flex:1;justify-content:center}",
     "body.simple-footer-drawer{height:100vh;height:100dvh;overflow:hidden}",
     "#simple-frame{position:relative;top:0;height:100%;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;scrollbar-width:none;transition:top .22s ease-out}",
@@ -413,7 +421,7 @@
     frame.id = "simple-frame";
     var body = document.body;
     Array.prototype.slice.call(body.children).forEach(function (node) {
-      if (!node.matches("script,style,.fab,.fabmenu,.backdrop,.holiday-atmosphere,#hs-splash")) frame.appendChild(node);
+      if (!node.matches("script,style,.fab,.fabmenu,.backdrop,.holiday-atmosphere,#hs-splash,.publish-drop-overlay")) frame.appendChild(node);
     });
     body.insertBefore(frame, body.firstChild);
     body.classList.add("simple-footer-drawer");
@@ -1770,14 +1778,87 @@
       } catch (error) { notice(output, "JSON 无法导入：" + error.message, true); }
     }
 
-    $("file").onchange = function () {
-      var file = this.files && this.files[0];
+    function loadJsonFile(file) {
       if (!file) return;
       var reader = new FileReader();
       reader.onload = function () { $("json").value = String(reader.result || ""); preview(); };
       reader.onerror = function () { message("读取 JSON 文件失败。", true); };
       reader.readAsText(file, "utf-8");
+    }
+
+    $("file").onchange = function () {
+      loadJsonFile(this.files && this.files[0]);
     };
+
+    var overlay = document.createElement("div");
+    overlay.className = "publish-drop-overlay";
+    overlay.id = "simple-publish-drop-overlay";
+    overlay.hidden = true;
+    overlay.setAttribute("aria-hidden", "true");
+    overlay.innerHTML = '<div class="publish-drop-overlay__card">' +
+      '<svg class="publish-drop-overlay__icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false">' +
+        '<path fill="currentColor" d="M9 16h6v-6h4l-7-7-7 7h4Zm-4 2h14v2H5Z" />' +
+      '</svg>' +
+      '<strong class="publish-drop-overlay__title">松开以添加</strong>' +
+      '<span class="publish-drop-overlay__hint">JSON 文件</span>' +
+    '</div>';
+    document.body.appendChild(overlay);
+
+    var dragDepth = 0;
+    function hasFiles(event) {
+      var transfer = event.dataTransfer;
+      if (!transfer) return false;
+      if (transfer.files && transfer.files.length) return true;
+      var items = transfer.items;
+      if (items) {
+        for (var index = 0; index < items.length; index += 1) {
+          if (items[index].kind === "file") return true;
+        }
+      }
+      var types = transfer.types;
+      if (types) {
+        for (var typeIndex = 0; typeIndex < types.length; typeIndex += 1) {
+          if (String(types[typeIndex]).toLowerCase() === "files") return true;
+        }
+      }
+      return false;
+    }
+    function setDropOverlayVisible(visible) {
+      overlay.hidden = !visible;
+      overlay.setAttribute("aria-hidden", String(!visible));
+    }
+    function clearDragState() {
+      dragDepth = 0;
+      setDropOverlayVisible(false);
+    }
+    document.addEventListener("dragenter", function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      dragDepth += 1;
+      setDropOverlayVisible(true);
+    });
+    document.addEventListener("dragover", function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      if (event.dataTransfer) event.dataTransfer.dropEffect = "copy";
+      if (overlay.hidden) {
+        dragDepth = Math.max(dragDepth, 1);
+        setDropOverlayVisible(true);
+      }
+    });
+    document.addEventListener("dragleave", function (event) {
+      if (overlay.hidden) return;
+      if (!event.relatedTarget) return void clearDragState();
+      dragDepth = Math.max(0, dragDepth - 1);
+      if (!dragDepth) setDropOverlayVisible(false);
+    });
+    document.addEventListener("drop", function (event) {
+      if (!hasFiles(event)) return;
+      event.preventDefault();
+      clearDragState();
+      loadJsonFile(event.dataTransfer && event.dataTransfer.files && event.dataTransfer.files[0]);
+    });
+
     $("json").oninput = preview;
     $("form").onsubmit = function (event) {
       event.preventDefault();
