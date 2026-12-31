@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <style>html.hs-booting{background:#fff!important;overflow:hidden!important;overscroll-behavior:none}html.hs-booting body{visibility:hidden!important;overflow:hidden!important}</style>
-    <link rel="stylesheet" href="assets/splash.css?v124" />
-    <script src="assets/bootstrap.js?v124" data-page="timemachine" defer></script>
+    <link rel="stylesheet" href="assets/splash.css?v126" />
+    <script src="assets/bootstrap.js?v126" data-page="timemachine" defer></script>
     <script>
       /* 老浏览器检测：M3E 依赖若干较新的 API，缺了才切到不依赖组件库的简版页面。
          注意 attachInternals 挂在 HTMLElement.prototype（不是 Element.prototype）。
@@ -32,7 +32,7 @@
     </script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>时光机 · 作业</title>
-    <link rel="icon" href="assets/icon.svg?v124" type="image/svg+xml" />
+    <link rel="icon" href="assets/icon.svg?v126" type="image/svg+xml" />
     <style>
       /* 状态条：错误红条 + 右侧「前往状态页」按钮（仅数据访问失败时由脚本显示） */
       .hs-status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 16px 20px 0; }
@@ -134,7 +134,12 @@
               <span id="account-button-label">个人中心</span>
             </m3e-button>
             <div class="account__tray" hidden><div class="account__panel" id="account-panel" inert>
-              <div class="account__meta">
+              <!-- 未登录时的入口：最上面是「登录（实心）/注册（空心）」，其余项除主题设置外全部隐藏 -->
+              <div class="account__guest-actions" id="account-guest-actions" hidden>
+                <m3e-button variant="filled" id="account-login-button">登录</m3e-button>
+                <m3e-button variant="outlined" id="account-register-button">注册</m3e-button>
+              </div>
+              <div class="account__meta" id="account-meta">
                 <strong id="account-email">—</strong>
                 <span>当前身份</span>
               </div>
@@ -144,6 +149,11 @@
               <m3e-button variant="text" id="manage-users-button" hidden>管理用户</m3e-button>
               <m3e-button variant="text" id="manage-holidays-link" hidden>节日管理</m3e-button>
               <m3e-button variant="text" id="logout-button">退出登录</m3e-button>
+              <!-- 发布者个人中心底部：今日访问人数（去重）/ 今日访问量（每次访问 +1） -->
+              <div class="account__visits" id="account-visits" hidden>
+                <div class="account__visits-row"><span>今日访问人数</span><strong id="account-unique-visitors">—</strong></div>
+                <div class="account__visits-row"><span>今日访问量</span><strong id="account-total-visits">—</strong></div>
+              </div>
             </div></div>
           </div>
         </div>

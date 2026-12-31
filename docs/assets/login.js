@@ -297,7 +297,9 @@
     if (pageScope && pageScope.add && authChange?.data?.subscription) {
       pageScope.add(() => authChange.data.subscription.unsubscribe());
     }
-    switchTab("login", false);
+    // 支持从个人中心菜单直接进入注册：login?mode=register
+    const requestedTab = new URLSearchParams(location.search).get("mode");
+    switchTab(requestedTab === "register" ? "register" : "login", false);
   })();
   window.hsBoot?.waitFor(ready);
 })();

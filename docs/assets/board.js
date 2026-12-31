@@ -2,7 +2,7 @@
  * 作业看板
  *
  * 两种模式，由 <body data-board-mode="..."> 决定：
- *   latest —— 主界面：只显示最近一次发布里「还没过期」的作业，没有日期筛选
+ *   latest —— 主界面：显示所有「还没过期」的作业（跨多个发布批次），没有日期筛选
  *   date   —— 时光机：按发布日筛选，看那天发布的整批作业（含已过期）
  *
  * 渲染出的标记与桌面端 HomeworkBoard.vue 一致（m3e-list / m3e-list-action / m3e-chip），
@@ -46,12 +46,16 @@
   const bannerLoginButton = document.getElementById("banner-login-button");
 
   let availableDates = [];
+  // openCreate 定义在 init() 内部；空状态里的「新建作业」按钮通过这个钩子调用它。
+  let openCreateHook = null;
   let profile = null;
   let selectedId = null;
   let canManage = false;
   let currentRows = [];
   let currentDate = "";
   let dateRequest = 0;
+  // 今日访问统计：人数（去重）与访问量（不去重），显示在发布者的个人中心底部。
+  let visitStats = null; // { unique, total }
 
   function todayString() {
     const now = new Date();
@@ -99,6 +103,26 @@
   function showBoardSummary(message) {
     showStatus(message);
     statusEl?.classList.add("status--board-summary");
+  }
+
+  /** 把访问统计写进个人中心底部（仅发布者/管理员可见）。 */
+  function renderVisitStats() {
+    const box = document.getElementById("account-visits");
+    if (!box) return;
+    const canSee = Boolean(profile && hs.canEditToday(profile));
+    box.hidden = !canSee;
+    if (!canSee) return;
+    const uniqueEl = document.getElementById("account-unique-visitors");
+    const totalEl = document.getElementById("account-total-visits");
+    if (uniqueEl) uniqueEl.textContent = visitStats && visitStats.unique != null ? String(visitStats.unique) : "—";
+    if (totalEl) totalEl.textContent = visitStats && visitStats.total != null ? String(visitStats.total) : "—";
+  }
+
+  /** 回填访问统计（人数去重、访问量不去重）。 */
+  function applyVisitStats(stats) {
+    if (!stats) return;
+    visitStats = { unique: stats.unique == null ? null : stats.unique, total: stats.total == null ? null : stats.total };
+    renderVisitStats();
   }
 
   function renderEmpty(message) {
@@ -182,6 +206,10 @@
         const editable = canManage && !expired;
         // dataset.id 是字符串，数据库 id 是数字，必须统一成字符串比较
         const selected = String(selectedId) === String(homework.id);
+        // 非今天到期的作业，在内容下方标注具体截止日期（如“截止 2026 年 1 月 3 日”）
+        const dueNote = homework.due_date && homework.due_date !== todayString()
+          ? `<span class="homework-due">截止 ${formatDateLabel(homework.due_date)}</span>`
+          : "";
         const tags = (homework.tags || []).length
           ? `<div slot="supporting-text" class="homework-tags">${homework.tags
               .map((tag) => `<m3e-chip variant="outlined">${hs.escapeHtml(tag)}</m3e-chip>`)
@@ -199,7 +227,7 @@
           <m3e-list-action style="--i: ${homeworks.indexOf(homework)}" class="homework-item${expired ? " homework-item--expired" : ""}${selected ? " homework-item--selected" : ""}${editable ? " homework-item--clickable" : ""}" data-id="${homework.id}">
             <span class="homework-content">
               <span class="homework-marker" aria-hidden="true"></span>
-              <span class="homework-text">${content}</span>
+              <span class="homework-text">${content}${dueNote}</span>
             </span>
             ${tags}
             ${attachments}
@@ -548,7 +576,7 @@
     return data || [];
   }
 
-  async function fetchDay(date, isCurrent = () => true) {
+  async function fetchDay(date, isCurrent = () => true, silent = false) {
     const { data, error } = await hs.withTimeout(
       client
         .from("homeworks")
@@ -560,7 +588,32 @@
       "读取作业",
     ).catch((error) => ({ error }));
     if (error) {
-      if (isCurrent()) {
+      if (isCurrent() && !silent) {
+        renderEmpty("作业加载失败");
+        showStatus(`加载失败：${error.message}`, true);
+      }
+      return null;
+    }
+    return data || [];
+  }
+
+  /** 读取所有未过期的作业（跨发布批次）——主界面「待完成」用。 */
+  async function fetchPending(silent = false) {
+    const today = todayString();
+    const { data, error } = await hs.withTimeout(
+      client
+        .from("homeworks")
+        .select("id,subject,content,content_html,tags,due_date,expired,sort_order,published_on")
+        .eq("expired", false)
+        .or(`due_date.is.null,due_date.gte.${today}`)
+        .order("due_date", { ascending: true, nullsFirst: false })
+        .order("subject", { ascending: true })
+        .order("sort_order", { ascending: true }),
+      15000,
+      "读取作业",
+    ).catch((error) => ({ error }));
+    if (error) {
+      if (!silent) {
         renderEmpty("作业加载失败");
         showStatus(`加载失败：${error.message}`, true);
       }
@@ -571,31 +624,35 @@
 
   async function loadLatest() {
     const today = todayString();
-    const batch = availableDates.includes(today) ? today : availableDates.find((date) => date <= today) || availableDates[0];
-
-    if (!batch) {
-      renderEmpty("还没有发布过作业");
-      showStatus("后端还没有任何作业记录。");
-      return;
-    }
-
     showStatus("正在加载…");
-    const rows = await fetchDay(batch);
+    // 主界面列出「所有未过期」的作业，跨多个发布批次，而不是只看今天/最近一批。
+    // 这样今天新建作业后，昨天发布但还没到期的作业不会被隐藏。
+    const rows = await fetchPending();
     if (!rows) return;
     await layoutReady();
 
     const pending = rows.filter((row) => !isRowExpired(row));
     currentRows = pending;
-    currentDate = batch;
+    currentDate = today;
     selectedId = null;
-    // 主界面只列未过期的作业 —— 这里每一条都可以改
     canManage = Boolean(profile && hs.canEditToday(profile));
-    showBoardSummary(
-      (pending.length === rows.length
-        ? `${formatDateLabel(batch)} · 共 ${pending.length} 条作业`
-        : `${formatDateLabel(batch)} · ${pending.length} 条未过期（另有 ${rows.length - pending.length} 条已过期，可去时光机查看）`) +
-        (canManage ? " · 点击作业可修改或删除" : ""),
-    );
+    if (!pending.length) {
+      if (canManage) {
+        boardEl.classList.remove("homework-board--prompt", "homework-board--measuring");
+        boardEl.innerHTML = `
+          <div class="homework-empty-state">
+            <m3e-icon variant="outlined" name="assignment"></m3e-icon>
+            <m3e-heading variant="title" size="large" level="2">今天没有需要做的作业</m3e-heading>
+            <m3e-button variant="filled" id="empty-create-button">新建作业</m3e-button>
+          </div>`;
+        document.getElementById("empty-create-button")?.addEventListener("click", () => openCreateHook?.());
+      } else {
+        renderEmpty("今天没有需要做的作业");
+      }
+      showStatus("共 0 条待完成作业。");
+      return;
+    }
+    showBoardSummary(`共 ${pending.length} 条待完成作业` + (canManage ? " · 点击作业可修改或删除" : ""));
     await prefetchAttachments(pending);
     return renderBoard(pending);
   }
@@ -1617,13 +1674,101 @@
       return;
     }
 
+    // ---------- 右上角「个人中心」菜单（始终存在，未登录也可展开） ----------
+    const accountBar = accountButton.closest(".topbar");
+    const accountTray = accountPanel.parentElement;
+    const themeDialog = document.getElementById("holiday-theme-dialog");
+    const guestActions = document.getElementById("account-guest-actions");
+    const accountMeta = document.getElementById("account-meta");
+    const accountLoginButton = document.getElementById("account-login-button");
+    const accountRegisterButton = document.getElementById("account-register-button");
+    const securityLink = document.getElementById("security-link");
+
+    let accountOpen = false;
+    let closeTimer;
+    function sizeAccountPanel() {
+      accountTray.style.setProperty("--account-top", `${accountBar.offsetHeight}px`);
+    }
+    function finishClosing() {
+      if (!accountOpen) accountTray.classList.remove("is-closing");
+    }
+    function setAccountOpen(open) {
+      if (open === accountOpen) return;
+      accountOpen = open;
+      window.clearTimeout(closeTimer);
+      accountButton.setAttribute("aria-expanded", String(open));
+      accountPanel.inert = !open;
+      accountTray.classList.toggle("is-open", open);
+      const retract = !open && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      accountTray.classList.toggle("is-closing", retract);
+      if (retract) closeTimer = window.setTimeout(finishClosing, 230);
+    }
+    function returnToAccountButton() {
+      accountButton.focus({ preventScroll: true });
+      setAccountOpen(false);
+    }
+    sizeAccountPanel();
+    accountPanel.addEventListener("animationend", (event) => {
+      if (event.target === accountPanel && event.animationName === "hs-account-retract") finishClosing();
+    });
+    accountTray.hidden = false;
+    if ("ResizeObserver" in window) pageObserve(new ResizeObserver(sizeAccountPanel), accountBar);
+    else pageListen(window, "resize", sizeAccountPanel);
+    // Clicking a menu item in the sticky header must not scroll it to its layout position.
+    accountPanel.addEventListener("pointerdown", (event) => {
+      const item = event.target.closest("m3e-button");
+      if (event.button === 0 && item) {
+        event.preventDefault();
+        item.focus({ preventScroll: true });
+      }
+    });
+    document.getElementById("holiday-theme-button")?.addEventListener("click", () => {
+      returnToAccountButton();
+      themeDialog?.show();
+    });
+    document.getElementById("holiday-theme-close")?.addEventListener("click", () => themeDialog?.hide());
+    accountButton.addEventListener("click", () => {
+      setAccountOpen(!accountOpen);
+    });
+    pageListen(document, "click", (event) => {
+      if (accountOpen && !event.target.closest(".account")) setAccountOpen(false);
+    });
+    pageListen(document, "keydown", (event) => {
+      if (event.key === "Escape" && accountOpen) returnToAccountButton();
+    });
+
+    // 登录后才有的菜单项：未登录时统一收起，只保留「主题设置」。
+    const loggedInOnlyItems = [
+      accountMeta,
+      accountRole,
+      securityLink,
+      document.getElementById("manage-users-button"),
+      manageHolidaysLink,
+      logoutButton,
+    ].filter(Boolean);
+
+    // 按钮文字永远是「个人中心」，不再随登录状态变成「登录」。
+    if (accountButtonLabel) accountButtonLabel.textContent = "个人中心";
+
     if (!profile) {
-      // 未登录：右上角按钮变成「登录」，顶部给一条红色横幅
-      if (accountButtonLabel) accountButtonLabel.textContent = "登录";
-      accountButton.addEventListener("click", () => hs.navigate(hs.pageUrl("login")));
+      // 未登录：菜单顶部给出「登录（实心）/注册（空心）」，其余项除主题设置外全部隐藏。
+      if (guestActions) guestActions.hidden = false;
+      for (const item of loggedInOnlyItems) item.hidden = true;
+      if (accountEmail) accountEmail.textContent = "未登录";
+      accountLoginButton?.addEventListener("click", () => {
+        returnToAccountButton();
+        hs.navigate(hs.pageUrl("login"));
+      });
+      accountRegisterButton?.addEventListener("click", () => {
+        returnToAccountButton();
+        hs.navigate(hs.pageUrl("login?mode=register"));
+      });
+      // 顶部红色横幅（保留：提示登录后才能用时光机 / 发布）。
       if (loginBanner) loginBanner.hidden = false;
       if (bannerLoginButton) bannerLoginButton.addEventListener("click", () => hs.navigate(hs.pageUrl("login")));
     } else {
+      if (guestActions) guestActions.hidden = true;
+      for (const item of loggedInOnlyItems) item.hidden = false;
       accountEmail.textContent = profile.email;
       accountRole.textContent = hs.roleLabel(profile.role);
       const manageUsersButton = document.getElementById("manage-users-button");
@@ -1632,69 +1777,24 @@
         manageHolidaysLink.hidden = !hs.isPublisher(profile) || profile.banned;
         manageHolidaysLink.addEventListener("click", () => hs.navigate(hs.pageUrl("holidays")));
       }
-      const securityLink = document.getElementById("security-link");
       if (securityLink) {
         securityLink.hidden = false;
         securityLink.addEventListener("click", () => hs.navigate(hs.pageUrl("security")));
       }
-      const themeDialog = document.getElementById("holiday-theme-dialog");
-      const accountBar = accountButton.closest(".topbar");
-      const accountTray = accountPanel.parentElement;
-      let accountOpen = false;
-      let closeTimer;
-      function sizeAccountPanel() {
-        accountTray.style.setProperty("--account-top", `${accountBar.offsetHeight}px`);
-      }
-      function finishClosing() {
-        if (!accountOpen) accountTray.classList.remove("is-closing");
-      }
-      function setAccountOpen(open) {
-        if (open === accountOpen) return;
-        accountOpen = open;
-        window.clearTimeout(closeTimer);
-        accountButton.setAttribute("aria-expanded", String(open));
-        accountPanel.inert = !open;
-        accountTray.classList.toggle("is-open", open);
-        const retract = !open && !window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        accountTray.classList.toggle("is-closing", retract);
-        if (retract) closeTimer = window.setTimeout(finishClosing, 230);
-      }
-      function returnToAccountButton() {
-        accountButton.focus({ preventScroll: true });
-        setAccountOpen(false);
-      }
-      sizeAccountPanel();
-      accountPanel.addEventListener("animationend", (event) => {
-        if (event.target === accountPanel && event.animationName === "hs-account-retract") finishClosing();
-      });
-      accountTray.hidden = false;
-      if ("ResizeObserver" in window) pageObserve(new ResizeObserver(sizeAccountPanel), accountBar);
-      else pageListen(window, "resize", sizeAccountPanel);
-      // Clicking a menu item in the sticky header must not scroll it to its layout position.
-      accountPanel.addEventListener("pointerdown", (event) => {
-        const item = event.target.closest("m3e-button");
-        if (event.button === 0 && item) {
-          event.preventDefault();
-          item.focus({ preventScroll: true });
-        }
-      });
-      document.getElementById("holiday-theme-button")?.addEventListener("click", () => {
-        returnToAccountButton();
-        themeDialog?.show();
-      });
       manageUsersButton?.addEventListener("click", returnToAccountButton);
-      document.getElementById("holiday-theme-close")?.addEventListener("click", () => themeDialog?.hide());
-
-      accountButton.addEventListener("click", () => {
-        setAccountOpen(!accountOpen);
-      });
-      pageListen(document, "click", (event) => {
-        if (accountOpen && !event.target.closest(".account")) setAccountOpen(false);
-      });
-      pageListen(document, "keydown", (event) => {
-        if (event.key === "Escape" && accountOpen) returnToAccountButton();
-      });
       logoutButton.addEventListener("click", () => void hs.signOut());
+    }
+
+    // ---------- 今日访问统计（人数去重 / 访问量不去重） ----------
+    // 访问统计显示在发布者个人中心底部：先把区块可见性定好，再异步上报并轮询刷新。
+    renderVisitStats();
+    void hs.recordVisit(session).then(applyVisitStats).catch(() => {});
+    if (profile && hs.canEditToday(profile)) {
+      void hs.getVisitStats().then(applyVisitStats).catch(() => {});
+      pageInterval(() => {
+        if (document.visibilityState === "hidden") return;
+        void hs.getVisitStats().then(applyVisitStats).catch(() => {});
+      }, 10000);
     }
 
     if (timemachineButton) {
@@ -2724,6 +2824,37 @@ const duePickerEl = document.getElementById("edit-due-picker");
       void syncPermissions();
     }
     pageInterval(() => void syncPermissions(), 30000);
+
+    // ---------- 作业数据准实时刷新（轮询，仅在内容变化时重绘，避免打扰阅读/编辑） ----------
+    function rowsViewSignature(rows) {
+      return JSON.stringify(
+        (rows || []).map((row) => [
+          row.id,
+          row.subject,
+          row.due_date || "",
+          row.expired ? 1 : 0,
+          row.content || "",
+          row.content_html || "",
+          (row.tags || []).join("\u0001"),
+        ]),
+      );
+    }
+    async function pollHomework() {
+      if (document.visibilityState === "hidden") return;
+      if (editDialog?.open || deleteDialog?.open) return;
+      if (mode === "date" && !currentDate) return;
+      let rows = null;
+      try {
+        rows = mode === "date" && currentDate ? await fetchDay(currentDate, () => true, true) : await fetchPending(true);
+      } catch (error) {
+        return;
+      }
+      if (!rows) return;
+      const view = mode === "latest" ? rows.filter((row) => !isRowExpired(row)) : rows;
+      if (rowsViewSignature(view) === rowsViewSignature(currentRows)) return;
+      await refresh();
+    }
+    pageInterval(() => void pollHomework(), 12000);
     pageListen(window, "focus", () => void syncPermissions());
     pageListen(document, "pointerdown", syncThrottled);
     pageListen(document, "keydown", syncThrottled);
@@ -2838,8 +2969,8 @@ const duePickerEl = document.getElementById("edit-due-picker");
 
     if (fabHost && mode === "latest") {
       if (profile && hs.canEditToday(profile)) {
-        // 新建作业 = 打开发布页；只有发布者能发布，所以这一项也只给发布者看
-        const canPublish = hs.isPublisher(profile);
+        // 发布者与管理员都能新建/发布（与后端 is_publisher() 一致，is_publisher 已含 admin）
+        const canPublish = hs.canEditToday(profile);
         fabHost.innerHTML = `
           <m3e-fab variant="primary" aria-label="编辑">
             <m3e-fab-menu-trigger for="fab-menu">
@@ -2921,6 +3052,7 @@ const duePickerEl = document.getElementById("edit-due-picker");
       return;
     }
 
+    openCreateHook = openCreate;
     if (await loadDates() !== null) await loadLatest();
   }
 

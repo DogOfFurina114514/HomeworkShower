@@ -16,3 +16,6 @@ Thumbs.db
 # 本地保留的 workflow（当前 PAT 无 workflow 作用域，推不上去）
 .github/workflows/
 
+
+# 本地 Supabase 访问令牌：仅本地使用，不入库、不上传 GitHub
+Supabase.token

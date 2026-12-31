@@ -924,6 +924,96 @@
     mountPageChrome();
   }
 
+  /**
+   * 今日访问统计所需的本地设备标识。
+   * 未登录时按“一台设备算一个”，所以把随机 id 持久化在 localStorage 里；
+   * 隐私模式下写不进去就退化成本次会话内的随机串（不影响使用）。
+   */
+  function getDeviceId() {
+    const KEY = "homeworkshower.deviceId.v1";
+    try {
+      let id = localStorage.getItem(KEY);
+      if (!id) {
+        id = window.crypto && typeof crypto.randomUUID === "function"
+          ? crypto.randomUUID()
+          : `dev-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 12)}`;
+        localStorage.setItem(KEY, id);
+      }
+      return id;
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /** 把 record_visit / today_visit_stats 返回的 jsonb 归一化为 { unique, total }。 */
+  function coerceVisitStats(data) {
+    if (data == null) return null;
+    if (typeof data === "object") {
+      const unique = data.unique == null ? null : Number(data.unique);
+      const total = data.total == null ? null : Number(data.total);
+      return {
+        unique: Number.isFinite(unique) ? unique : null,
+        total: Number.isFinite(total) ? total : null,
+      };
+    }
+    const n = Number(data);
+    return Number.isFinite(n) ? { unique: n, total: null } : null;
+  }
+
+  /**
+   * 记录一次今日访问，返回今日 { unique, total }。
+   *
+   *   登录用户 → 按账号（user.id）去重，同一账号当天只算一个；
+   *   未登录   → 按设备（deviceId）去重，一台设备当天只算一个；
+   *   同一台设备登录/退出会合并成同一个人，退出后不会多算。
+   *
+   * 统计只是锦上添花：任何失败都吞掉、返回 null，绝不能影响看板主流程。
+   */
+  async function recordVisit(session) {
+    try {
+      let current = session;
+      if (current === undefined) current = await getSession().catch(() => null);
+      const deviceId = getDeviceId();
+      let type = "device";
+      let key = deviceId;
+      if (current && current.user && current.user.id) {
+        type = "account";
+        key = current.user.id;
+      }
+      if (!key) return null;
+      const { data, error } = await withTimeout(
+        client.rpc("record_visit", { p_type: type, p_key: key, p_device: deviceId }),
+        8000,
+        "记录访问",
+      );
+      if (error) {
+        if (window.console) console.warn("[hs] 记录访问失败：", error.message);
+        return null;
+      }
+      return coerceVisitStats(data);
+    } catch (error) {
+      if (window.console) console.warn("[hs] 记录访问失败：", error.message || error);
+      return null;
+    }
+  }
+
+  /** 只读取今日 { unique, total }，不上报（用于轮询刷新）。失败返回 null。 */
+  async function getVisitStats() {
+    try {
+      const { data, error } = await withTimeout(client.rpc("today_visit_stats"), 8000, "读取访问统计");
+      if (error) return null;
+      return coerceVisitStats(data);
+    } catch (error) {
+      return null;
+    }
+  }
+
+  /** 兼容旧调用：只返回今日访问人数（去重）。 */
+  async function getTodayVisitors() {
+    const stats = await getVisitStats();
+    return stats ? stats.unique : null;
+  }
+
   window.hs = {
     client,
     config,
@@ -946,6 +1036,10 @@
     navigate,
     mountPageChrome,
     roleLabel: (role) => ROLE_LABELS[role] || role,
+    getDeviceId,
+    recordVisit,
+    getVisitStats,
+    getTodayVisitors,
   };
 
   /**

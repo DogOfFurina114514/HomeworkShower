@@ -207,6 +207,17 @@ m3e-snackbar::backdrop {
   overflow-wrap: anywhere;
 }
 
+/* 未登录：菜单顶部「登录（实心）/注册（空心）」并排两个按钮 */
+.account__guest-actions {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+}
+
+.account__guest-actions m3e-button {
+  width: 100%;
+}
+
 .role-chip {
   justify-self: start;
   padding: 2px 12px;
@@ -2022,3 +2033,43 @@ m3e-option-panel {
   text-decoration: underline;
 }
 
+
+/* ---------- 个人中心底部：今日访问统计（仅发布者/管理员可见） ---------- */
+.account__visits {
+  margin-top: 4px;
+  padding-top: 10px;
+  border-top: 1px solid var(--md-sys-color-outline-variant, #bfc8cb);
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  color: var(--md-sys-color-on-surface-variant, #3f484a);
+}
+
+.account__visits[hidden] {
+  display: none;
+}
+
+.account__visits-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.account__visits-row strong {
+  color: var(--md-sys-color-on-surface, #171d1e);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* ---------- 作业卡片：非今天到期的截止日期（显示在内容下方） ---------- */
+.homework-due {
+  display: block;
+  margin-top: 6px;
+  font-size: 13px;
+  color: var(--md-sys-color-on-surface-variant, #3f484a);
+}
+
+.homework-item--expired .homework-due {
+  color: var(--md-sys-color-error, #b3261e);
+}
