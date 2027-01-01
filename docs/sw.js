@@ -1,6 +1,7 @@
 /* Static files only. Live homework, account data and third-party requests stay on the network. */
 const scope = new URL(self.registration.scope);
-const store = caches.open(`hs-static-v1:${scope.pathname}`);
+const cacheName = `hs-static-v1:${scope.pathname}`;
+const store = caches.open(cacheName);
 const catalogKey = new URL("__hs_release__", scope);
 const excluded = new Set([".nojekyll", "CNAME", "manifest.json", "version.json", "sw.js"]);
 const inflight = new Map();
@@ -12,7 +13,31 @@ let update;
 let lastCheck = 0;
 
 self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()));
-self.addEventListener("activate", (event) => event.waitUntil(self.clients.claim()));
+self.addEventListener("activate", (event) => event.waitUntil((async () => {
+  await self.clients.claim();
+  // sw.js 本身更新时（旧版缓存里已有清单），让已经打开的页面自动重载一次，
+  // 否则旧页面会继续运行旧脚本，用户仍需手动刷新。
+  let hasCatalog = false;
+  try {
+    if (await caches.has(cacheName)) {
+      const cache = await caches.open(cacheName);
+      hasCatalog = Boolean(await cache.match(catalogKey));
+    }
+  } catch (error) {
+    /* 缓存不可用时只接管客户端，不强制重载 */
+  }
+  if (!hasCatalog) return;
+  const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+  await Promise.all(clients.map(async (client) => {
+    try {
+      const url = new URL(client.url);
+      if (url.origin === scope.origin && url.pathname.startsWith(scope.pathname) &&
+          typeof client.navigate === "function") await client.navigate(client.url);
+    } catch (error) {
+      /* 页面正在关闭或浏览器不允许导航时忽略 */
+    }
+  }));
+})()));
 
 function snapshot(manifest) {
   if (!Number.isSafeInteger(manifest.versionCode) || manifest.versionCode < 1 ||
@@ -105,9 +130,9 @@ function warmRelease(release) {
   return job;
 }
 
-function checkForUpdate() {
+function checkForUpdate(force = false) {
   if (update) return update;
-  if (Date.now() - lastCheck < 30000) return readCatalog();
+  if (!force && Date.now() - lastCheck < 30000) return readCatalog();
   lastCheck = Date.now();
   update = readCatalog().then(async ([active, prior]) => {
     const latest = snapshot(await timedRead(manifestUrl, { cache: "no-store" }, 8000, (response) => response.json()));
@@ -148,21 +173,53 @@ function fileFor(path, release) {
   return release.paths.get(file) || release.paths.get(`${file}.html`);
 }
 
+async function freshResponse(request) {
+  // 先强制绕过浏览器 HTTP 缓存拿最新；个别浏览器对 navigate 请求带 init 会报错，再退回普通 fetch。
+  try {
+    const response = await fetch(request, { cache: "no-store" });
+    if (response && response.ok) return response;
+  } catch (error) {
+    try {
+      const retry = await fetch(request);
+      if (retry && retry.ok) return retry;
+    } catch (inner) {
+      /* 网络不可用时回退到已校验缓存 */
+    }
+  }
+  return null;
+}
+
+async function cachedResponse(file) {
+  try {
+    const cache = await store;
+    return await cache.match(entryKey(file), { ignoreVary: true });
+  } catch (error) {
+    return null;
+  }
+}
+
 async function serve(request, url) {
-  // 只读已落盘清单，首访/未缓存时直接走网络，不等待整文件下载校验再回给页面。
   const saved = await readCatalog();
   const tag = request.mode !== "navigate" && /^\?v\d+$/.test(url.search) ? url.search.slice(1) : "";
   const release = tag ? saved.find((item) => item.tag === tag) : saved[0];
-  if (!release) return fetch(request);
-  const file = fileFor(url.pathname, release);
-  if (!file || !included(file.path)) return fetch(request);
-  try {
-    const cache = await store;
-    const hit = await cache.match(entryKey(file), { ignoreVary: true });
-    if (hit) return hit;
-  } catch (error) {
-    /* 缓存不可用时退回网络 */
+  const file = release ? fileFor(url.pathname, release) : null;
+  // 页面导航与同文档路由的 HTML 始终先走网络：部署后普通刷新就能拿到新页面，
+  // 不会先把缓存里的旧 HTML 返回给浏览器。离线时才回退到已校验缓存。
+  const isDocument = request.mode === "navigate" || url.pathname.endsWith(".html") ||
+    Boolean(file && file.path.endsWith(".html"));
+  if (isDocument) {
+    const fresh = await freshResponse(request);
+    if (fresh) return fresh;
+    if (release && file && included(file.path)) {
+      const hit = await cachedResponse(file);
+      if (hit) return hit;
+    }
+    return fetch(request);
   }
+  if (!release) return fetch(request);
+  if (!file || !included(file.path)) return fetch(request);
+  const hit = await cachedResponse(file);
+  if (hit) return hit;
   return fetch(request);
 }
 
@@ -172,7 +229,7 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || url.origin !== scope.origin || !url.pathname.startsWith(scope.pathname) ||
       excluded.has(url.pathname.slice(scope.pathname.length)) || request.headers.has("range") ||
       (request.mode !== "navigate" && url.search && !/^\?v\d+$/.test(url.search))) return;
-  if (request.mode === "navigate") event.waitUntil(checkForUpdate());
+  if (request.mode === "navigate") event.waitUntil(checkForUpdate(true));
   event.respondWith(serve(request, url));
 });
 

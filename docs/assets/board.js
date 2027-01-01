@@ -1881,8 +1881,10 @@
       document.getElementById("edit-tags").value = "";
       const duePicker = document.getElementById("edit-due-picker");
       const dueInput = document.getElementById("edit-due-input");
-      if (dueInput) dueInput.value = "";
-      if (duePicker) duePicker.date = null;
+      // 新建作业时期限默认填入当天；用户仍可在日期选择器里改成其它日期或清除。
+      const today = todayString();
+      if (dueInput) dueInput.value = formatDateLabel(today);
+      if (duePicker) duePicker.date = new Date(`${today}T00:00:00`);
       const editor = document.getElementById("edit-content");
       editor.innerHTML = "";
       setDialogMessage("edit-message", "");

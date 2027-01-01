@@ -1108,7 +1108,7 @@
           } else loadDay(currentDate);
         },
         body: '<label class="field"><span>科目</span><input id="edit-subject" autocomplete="off" value="' + escapeHtml(row.subject || "") + '" /></label>' +
-          '<label class="field"><span>期限</span><input type="date" id="edit-due" value="' + escapeHtml(row.due_date || "") + '" /></label>' +
+          '<label class="field"><span>期限</span><input type="date" id="edit-due" value="' + escapeHtml(creating ? todayString() : (row.due_date || "")) + '" /></label>' +
           '<label class="field"><span>标签（逗号分隔）</span><input id="edit-tags" autocomplete="off" value="' + escapeHtml((row.tags || []).join(", ")) + '" /></label>' +
           contents.editorMarkup("edit-content") +
           '<fieldset class="simple-attachment-field"><legend>附件（最多 2 个，每个 50 MB）</legend>' +

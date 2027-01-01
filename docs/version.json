@@ -1,10 +1,10 @@
 {
-  "webVersion": "50",
-  "webVersionCode": 50,
-  "assetVersion": "v126",
-  "updatedAt": "2026-12-30",
+  "webVersion": "51",
+  "webVersionCode": 51,
+  "assetVersion": "v127",
+  "updatedAt": "2026-12-31",
   "entry": "index.html",
-  "webNote": "网页热更新 50：① 主界面改为显示「所有未过期」的作业（跨多个发布批次），修复新建作业后隐藏其它未过期作业的问题；② 无作业且可管理时，空状态直接给出「新建作业」按钮；③ 非今天到期的作业在条目下方标注具体截止日期；④ 新增「今日访问量」（每次访问 +1，不去重），与「今日访问人数」（登录按账号/未登录按设备去重，登录前后同一设备合并，退出不再多算一个）一起显示在发布者「个人中心」最下面；⑤ 访问统计与作业数据轮询准实时刷新；⑥ 发布者与管理员都能从右下角菜单新建/发布。资源版本号 v126。",
+  "webNote": "网页热更新 51：① 新建作业时期限默认填入当天（完整版与简版同步）。② 修复缓存导致普通刷新仍显示旧页面的问题：页面导航与 HTML 路由改为网络优先，导航时强制检查资源清单，Service Worker 更新后自动重载已打开页面，离线时仍回退到已校验缓存。资源版本号 v127。",
   "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
