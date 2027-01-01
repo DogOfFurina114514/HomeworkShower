@@ -9,6 +9,7 @@
 
 (function () {
   const { client } = hs;
+  const captcha = window.hsTurnstile();
 
   const titleEl = document.getElementById("auth-title");
   const hintEl = document.getElementById("auth-hint");
@@ -45,6 +46,7 @@
   function showFailure(description) {
     setState("验证失败", description || "这个验证链接无法使用，可能已经过期或已经被点过了。", { failure: true });
     if (resendBox) resendBox.hidden = false;
+    captcha.mount(document.getElementById("auth-captcha"), [resendButton]);
     showMessage("在下面填写你的邮箱，可以重新发一封验证邮件。", false);
   }
 
@@ -74,17 +76,15 @@
     hs.navigate(continueButton.dataset.target || "./");
   });
 
-  resendButton?.addEventListener("click", async () => {
+  resendButton?.addEventListener("click", () => captcha.run(async (captchaToken) => {
     const email = (resendInput?.value || "").trim();
     if (!email) {
       showMessage("请先填写注册时用的邮箱。");
       return;
     }
-    resendButton.setAttribute("disabled", "");
     showMessage("正在发送…", false);
     const redirectTo = new URL("auth.html", location.href).href;
-    const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo } });
-    resendButton.removeAttribute("disabled");
+    const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: redirectTo, captchaToken } });
     if (error) {
       const text = String(error.message || "").toLowerCase();
       showMessage(
@@ -95,5 +95,5 @@
       return;
     }
     showMessage("验证邮件已重新发送，请查收（也看看垃圾箱）。", false);
-  });
+  }, () => showMessage("发送失败，请检查网络后重试。")));
 })();

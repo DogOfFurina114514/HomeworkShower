@@ -3,8 +3,8 @@
   <head>
     <meta charset="UTF-8" />
     <style>html.hs-booting{background:#fff!important;overflow:hidden!important;overscroll-behavior:none}html.hs-booting body{visibility:hidden!important;overflow:hidden!important}</style>
-    <link rel="stylesheet" href="assets/splash.css?v129" />
-    <script src="assets/bootstrap.js?v129" data-page="security" defer></script>
+    <link rel="stylesheet" href="assets/splash.css?v130" />
+    <script src="assets/bootstrap.js?v130" data-page="security" defer></script>
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
     <title>安全中心 · 作业</title>
     <script>
@@ -27,7 +27,7 @@
         location.replace(location.pathname.replace(/[^\/]*$/, "") + "unsupport?page=" + encodeURIComponent(name));
       })();
     </script>
-    <link rel="icon" href="assets/icon.svg?v129" type="image/svg+xml" />
+    <link rel="icon" href="assets/icon.svg?v130" type="image/svg+xml" />
     <style>
       /* 状态条：错误红条 + 右侧「前往状态页」按钮（仅数据访问失败时由脚本显示） */
       .hs-status-row { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
@@ -51,6 +51,7 @@
       </header>
 
       <main class="security">
+        <div class="auth-captcha" id="security-captcha"></div>
         <p class="status" id="status">当前账号：<strong id="account-email">—</strong></p>
 
         <section class="auth__card">
@@ -88,7 +89,7 @@
           <div id="email-step-old">
             <p class="hint">第 1 步：先验证当前邮箱。点下面的按钮后，去当前邮箱里点开确认链接。</p>
             <div class="auth__actions">
-              <m3e-button variant="filled" id="verify-old-email">发送验证邮件到当前邮箱</m3e-button>
+              <m3e-button variant="filled" id="verify-old-email" disabled>发送验证邮件到当前邮箱</m3e-button>
             </div>
           </div>
 
@@ -101,8 +102,8 @@
             </m3e-form-field>
             <p class="status" id="email-pending" hidden></p>
             <div class="auth__actions">
-              <m3e-button variant="filled" id="change-email">发送验证邮件到新邮箱</m3e-button>
-              <m3e-button variant="text" id="resend-email" hidden>重新发送验证邮件</m3e-button>
+              <m3e-button variant="filled" id="change-email" disabled>发送验证邮件到新邮箱</m3e-button>
+              <m3e-button variant="text" id="resend-email" disabled hidden>重新发送验证邮件</m3e-button>
             </div>
           </div>
 
@@ -148,7 +149,7 @@
           </div>
 
           <div class="auth__actions">
-            <m3e-button variant="filled" id="change-password">发送验证码到当前邮箱</m3e-button>
+            <m3e-button variant="filled" id="change-password" disabled>发送验证码到当前邮箱</m3e-button>
           </div>
 
           <div id="password-step-code" hidden>
@@ -158,7 +159,7 @@
               <input id="password-code" inputmode="numeric" autocomplete="one-time-code" />
             </m3e-form-field>
             <div class="auth__actions">
-              <m3e-button variant="filled" id="submit-password-code">校验并设置新密码</m3e-button>
+              <m3e-button variant="filled" id="submit-password-code" disabled>校验并设置新密码</m3e-button>
             </div>
           </div>
         </section>
@@ -189,7 +190,7 @@
           </div>
 
           <div class="auth__actions" id="deletion-step-send">
-            <m3e-button variant="filled" id="request-deletion">申请注销，先验证邮箱</m3e-button>
+            <m3e-button variant="filled" id="request-deletion" disabled>申请注销，先验证邮箱</m3e-button>
           </div>
 
           <div id="deletion-step-code" hidden>
@@ -199,7 +200,7 @@
               <input id="deletion-code" inputmode="numeric" autocomplete="one-time-code" />
             </m3e-form-field>
             <div class="auth__actions">
-              <m3e-button variant="filled" id="submit-deletion-code">验证并继续</m3e-button>
+              <m3e-button variant="filled" id="submit-deletion-code" disabled>验证并继续</m3e-button>
             </div>
           </div>
 
@@ -215,7 +216,7 @@
               <input id="deletion-input" autocomplete="off" />
             </m3e-form-field>
             <div class="auth__actions">
-              <m3e-button variant="filled" id="confirm-deletion">确认注销</m3e-button>
+              <m3e-button variant="filled" id="confirm-deletion" disabled>确认注销</m3e-button>
               <m3e-button variant="text" id="cancel-deletion-request">我改主意了，取消</m3e-button>
             </div>
           </div>

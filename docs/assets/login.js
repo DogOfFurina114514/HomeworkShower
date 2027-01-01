@@ -9,6 +9,7 @@
  */
 (function () {
   const { client } = hs;
+  const captcha = window.hsTurnstile();
   const pageScope = window.hsBoot && window.hsBoot.page;
   const pageListen = (target, type, handler, options) => {
     if (pageScope && pageScope.on) pageScope.on(target, type, handler, options);
@@ -68,6 +69,10 @@
 
   // ---------------- 登录 / 注册面板切换（easeOutQuart 由 CSS 提供） ----------------
 
+  function mountCaptcha(form) {
+    captcha.mount(form.querySelector(".auth-captcha"), [form === loginForm ? loginSubmit : registerSubmit, resendButton]);
+  }
+
   function switchTab(mode, animate = true) {
     const isLogin = mode === "login";
     const show = isLogin ? loginForm : registerForm;
@@ -82,7 +87,8 @@
     resendBox.hidden = true;
     showMessage("");
 
-    if (show === hide || show.classList.contains("is-active")) return;
+    if (animate && show.classList.contains("is-active")) return;
+    mountCaptcha(show);
 
     if (!animate) {
       show.classList.add("is-active");
@@ -120,15 +126,20 @@
   registerTab.addEventListener("keydown", tabKeyboard);
 
   /** 表单里回车即提交（m3e-button 是自定义元素，不是原生 submit 按钮） */
-  function submitOnEnter(form, handler) {
+  function bindSubmit(form, button, handler) {
+    function submit() {
+      if (!form.classList.contains("is-active") || button.hasAttribute("disabled") || !form.reportValidity()) return;
+      captcha.run(handler, () => showMessage("提交失败，请检查网络后重试。"));
+    }
+    button.addEventListener("click", submit);
     form.addEventListener("keydown", (event) => {
-      if (event.key !== "Enter" || event.target instanceof HTMLTextAreaElement) return;
+      if (event.key !== "Enter" || !(event.target instanceof HTMLInputElement)) return;
       event.preventDefault();
-      void handler();
+      submit();
     });
     form.addEventListener("submit", (event) => {
       event.preventDefault();
-      void handler();
+      submit();
     });
   }
 
@@ -154,16 +165,17 @@
   function openVerifyModal(email) {
     lastFocused = document.activeElement;
     verifyEmailEl.textContent = email;
-    verifyResend.removeAttribute("disabled");
     showVerifyMessage("");
     if (authCard) authCard.inert = true;
     verifyDialog.show();
+    captcha.mount(document.getElementById("verify-captcha"), [verifyResend]);
     pageListen(document, "keydown", onDialogKeydown, true);
     window.setTimeout(() => verifyResend.focus(), 60);
   }
 
   function closeVerifyModal() {
     if (authCard) authCard.inert = false;
+    mountCaptcha(loginForm.classList.contains("is-active") ? loginForm : registerForm);
     document.removeEventListener("keydown", onDialogKeydown, true);
     if (lastFocused instanceof HTMLElement && document.contains(lastFocused)) lastFocused.focus();
     else document.getElementById("login-email")?.focus();
@@ -172,34 +184,32 @@
   verifyDialog.addEventListener("closed", closeVerifyModal);
   verifyClose.addEventListener("click", () => verifyDialog.hide());
 
-  verifyResend.addEventListener("click", async () => {
+  verifyResend.addEventListener("click", () => captcha.run(async (captchaToken) => {
     const email = verifyEmailEl.textContent.trim();
     if (!email) {
       showVerifyMessage("没有拿到邮箱地址，请返回上一页重新登录。");
       return;
     }
-    verifyResend.setAttribute("disabled", "");
     showVerifyMessage("正在发送…", false);
 
-    const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: VERIFY_REDIRECT } });
+    const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: VERIFY_REDIRECT, captchaToken } });
 
-    verifyResend.removeAttribute("disabled");
     if (error) {
       showVerifyMessage(hs.describeAuthError(error, "发送验证邮件"));
       return;
     }
     showVerifyMessage("验证邮件已重新发送，请查收（也看看垃圾箱）。", false);
     verifyClose.focus();
-  });
+  }, () => showVerifyMessage("发送失败，请检查网络后重试。")));
 
   // ---------------- 提交逻辑 ----------------
 
-  async function doLogin() {
+  async function doLogin(captchaToken) {
     const email = loginForm.email.value.trim();
     const password = loginForm.password.value;
     showMessage("正在登录…", false);
 
-    const { error } = await client.auth.signInWithPassword({ email, password });
+    const { error } = await client.auth.signInWithPassword({ email, password, options: { captchaToken } });
     if (error) {
       if (isEmailUnverifiedError(error)) {
         showMessage("");
@@ -213,7 +223,7 @@
     hs.navigate(nextUrl, { replace: true });
   }
 
-  async function doRegister() {
+  async function doRegister(captchaToken) {
     const email = registerForm.email.value.trim();
     const password = registerForm.password.value;
     const confirm = registerForm.confirm.value;
@@ -228,7 +238,7 @@
     }
 
     showMessage("正在提交注册…", false);
-    const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: VERIFY_REDIRECT } });
+    const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: VERIFY_REDIRECT, captchaToken } });
 
     if (error) {
       showMessage(
@@ -249,21 +259,19 @@
     resendBox.hidden = false;
   }
 
-  submitOnEnter(loginForm, doLogin);
-  submitOnEnter(registerForm, doRegister);
-  loginSubmit.addEventListener("click", () => void doLogin());
-  registerSubmit.addEventListener("click", () => void doRegister());
+  bindSubmit(loginForm, loginSubmit, doLogin);
+  bindSubmit(registerForm, registerSubmit, doRegister);
 
-  resendButton.addEventListener("click", async () => {
+  resendButton.addEventListener("click", () => captcha.run(async (captchaToken) => {
     const email = resendEmail.value.trim();
     if (!email) {
       showMessage("请先填写邮箱。");
       return;
     }
     showMessage("正在重发…", false);
-    const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: VERIFY_REDIRECT } });
+    const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: VERIFY_REDIRECT, captchaToken } });
     showMessage(error ? hs.describeAuthError(error, "重发验证邮件") : "验证邮件已重新发送，请稍等一两分钟查收（也看看垃圾箱）。", Boolean(error));
-  });
+  }, () => showMessage("重发失败，请检查网络后重试。")));
 
   // ---------------- 返回 ----------------
 

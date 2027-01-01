@@ -225,8 +225,14 @@
     return refreshing;
   }
 
-  function login(email, password) {
-    return authRequest("token?grant_type=password", "POST", { email: email, password: password }).then(function (data) {
+  // 与完整版 Supabase SDK 的 options.captchaToken 使用相同的请求字段。
+  function verifiedAuth(path, body, captchaToken, redirect) {
+    body.gotrue_meta_security = { captcha_token: captchaToken };
+    return authRequest(path, "POST", body, null, redirect);
+  }
+
+  function login(email, password, captchaToken) {
+    return verifiedAuth("token?grant_type=password", { email: email, password: password }, captchaToken).then(function (data) {
       saveSession(data);
       return refreshProfile();
     });
@@ -236,8 +242,8 @@
     return new URL(name, location.href).href;
   }
 
-  function resendSignup(email) {
-    return authRequest("resend", "POST", { type: "signup", email: email }, null, emailLink("auth.html"));
+  function resendSignup(email, captchaToken) {
+    return verifiedAuth("resend", { type: "signup", email: email }, captchaToken, emailLink("auth.html"));
   }
 
   function acceptEmailSession() {
@@ -252,12 +258,6 @@
       history.replaceState(null, "", location.pathname + location.search);
       return true;
     }).catch(function () { return false; });
-  }
-
-  function withButton(button, action, onError) {
-    if (button.disabled) return;
-    button.disabled = true;
-    return Promise.resolve().then(action).catch(onError).then(function () { button.disabled = false; });
   }
 
   /* ---------------------------------------------------------- 样式注入 */
@@ -276,6 +276,9 @@
     ".pill.primary{background:#006877;color:#fff}",
     ".pill.text{background:transparent;color:#006877;padding:8px 12px}",
     ".pill:active{filter:brightness(.94)}",
+    ".auth-captcha{min-height:65px;text-align:center;font-size:14px}",
+    ".auth-captcha button{color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px}",
+    "#security-captcha{width:calc(100% - 32px);max-width:410px;margin:20px auto 0}",
     "button:disabled{opacity:.5;cursor:default}",
     ".datewrap{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid #6f797b;border-radius:20px;background:#eff4f6}",
     ".datewrap span{font-size:13px;color:#3f484a;white-space:nowrap}",
@@ -1678,14 +1681,22 @@
       '<label class="field"><span>邮箱</span><input id="email" type="email" autocomplete="email" required /></label>' +
       '<label class="field"><span>密码</span><input id="password" type="password" autocomplete="current-password" required /></label>' +
       '<label class="field" id="confirm-row" hidden><span>确认密码</span><input id="confirm" type="password" autocomplete="new-password" /></label>' +
-      '<div class="actions-block"><button type="submit" class="pill primary" id="submit">登录</button></div></form>' +
+      '<div class="auth-captcha" id="login-captcha"></div>' +
+      '<div class="actions-block"><button type="submit" class="pill primary" id="submit" disabled>登录</button></div></form>' +
       '<button type="button" class="pill text" id="resend-signup" hidden>重发验证邮件</button>';
     document.body.appendChild(card);
 
     if (session()) return void location.replace(destination);
 
+    var captcha = window.hsTurnstile();
+    function mountCaptcha() {
+      captcha.mount($("login-captcha"), [$("submit"), $("resend-signup")]);
+    }
+    mountCaptcha();
     function setMode(next) {
+      if (mode === next) return;
       mode = next;
+      mountCaptcha();
       var registering = next === "register";
       $("confirm-row").hidden = !registering;
       $("password").setAttribute("autocomplete", registering ? "new-password" : "current-password");
@@ -1697,6 +1708,7 @@
     $("tab-register").onclick = function () { setMode("register"); };
     $("login-form").onsubmit = function (event) {
       event.preventDefault();
+      if ($("submit").disabled) return;
       var email = $("email").value.trim();
       var password = $("password").value;
       var registering = mode === "register";
@@ -1706,8 +1718,8 @@
       }
       message(registering ? "正在提交…" : "正在登录…");
       $("status").hidden = false;
-      withButton($("submit"), function () {
-        if (registering) return authRequest("signup", "POST", { email: email, password: password }, null, emailLink("auth.html"))
+      captcha.run(function (captchaToken) {
+        if (registering) return verifiedAuth("signup", { email: email, password: password }, captchaToken, emailLink("auth.html"))
           .then(function (data) {
             if (data && data.access_token) {
               saveSession(data);
@@ -1717,7 +1729,7 @@
               $("resend-signup").hidden = false;
             }
           });
-        return login(email, password).then(function () {
+        return login(email, password, captchaToken).then(function () {
           location.replace(profile && profile.banned ? "../ban" : destination);
         });
       }, function (error) {
@@ -1730,8 +1742,8 @@
     };
     $("resend-signup").onclick = function () {
       if (!$("email").checkValidity()) return message("请输入正确的邮箱地址。", true);
-      withButton(this, function () {
-        return resendSignup($("email").value.trim()).then(function () { message("验证邮件已重发，请查收。"); });
+      captcha.run(function (captchaToken) {
+        return resendSignup($("email").value.trim(), captchaToken).then(function () { message("验证邮件已重发，请查收。"); });
       }, function (error) { message("发送失败：" + error.message, true); });
     };
   }
@@ -1900,6 +1912,11 @@
     var current = session();
     if (!current) return void location.replace(pageUrl("login"));
 
+    var verification = document.createElement("div");
+    verification.id = "security-captcha";
+    verification.className = "auth-captcha";
+    document.body.appendChild(verification);
+
     var emailCard = document.createElement("div");
     emailCard.className = "card";
     emailCard.innerHTML = "<h2>更改邮箱</h2>" +
@@ -1938,6 +1955,10 @@
       '<button class="pill primary" id="do-deletion">确认注销</button></div></div>';
     document.body.appendChild(block);
 
+    var captcha = window.hsTurnstile();
+    captcha.mount(verification, ["verify-old-email", "email-code-submit", "do-email", "resend-email",
+      "do-password", "password-code-submit", "ask-deletion", "deletion-code-submit", "do-deletion"].map($));
+
     function codeStep(id, label) {
       return '<div id="' + id + '-code-box" hidden><label class="field"><span>邮箱验证码</span><input id="' + id +
         '-code" inputmode="numeric" autocomplete="one-time-code" /></label><div class="dialogactions"><button class="pill primary" id="' +
@@ -1946,10 +1967,10 @@
     function show(step, text, isError) {
       notice($(step + "-status"), text, isError);
     }
-    function sendCode(button, step) {
+    function sendCode(step) {
       show(step, "正在发送验证码…");
-      return withButton(button, function () {
-        return authRequest("recover", "POST", { email: current.email }).then(function () {
+      return captcha.run(function (captchaToken) {
+        return verifiedAuth("recover", { email: current.email }, captchaToken).then(function () {
           $(step + "-code-box").hidden = false;
           $(step + "-code").value = "";
           $(step + "-code").focus();
@@ -1957,12 +1978,12 @@
         });
       }, function (error) { show(step, "发送失败：" + error.message, true); });
     }
-    function verifyCode(button, step, then) {
+    function verifyCode(step, then) {
       var token = $(step + "-code").value.trim();
       if (!/^\d{6,8}$/.test(token)) return show(step, "请输入邮件里的数字验证码。", true);
       show(step, "正在验证…");
-      return withButton(button, function () {
-        return authRequest("verify", "POST", { type: "recovery", email: current.email, token: token }).then(function (data) {
+      return captcha.run(function (captchaToken) {
+        return verifiedAuth("verify", { type: "recovery", email: current.email, token: token }, captchaToken).then(function (data) {
           if (!data || !data.access_token || !data.user || data.user.id !== current.userId) {
             throw new Error("验证码未返回当前账号的有效会话。");
           }
@@ -1976,9 +1997,9 @@
 
     var verifiedEmail = false;
     var pendingEmail = "";
-    $("verify-old-email").onclick = function () { sendCode(this, "email"); };
+    $("verify-old-email").onclick = function () { sendCode("email"); };
     $("email-code-submit").onclick = function () {
-      verifyCode(this, "email", function () {
+      verifyCode("email", function () {
         verifiedEmail = true;
         $("verify-old-email").hidden = true;
         $("email-new").hidden = false;
@@ -1986,11 +2007,11 @@
         show("email", "当前邮箱已验证，请填写新邮箱。");
       });
     };
-    function changeEmail(button, address) {
+    function changeEmail(address) {
       if (!verifiedEmail || !address) return;
       if (address.toLowerCase() === current.email.toLowerCase()) return show("email", "新邮箱和当前邮箱相同。", true);
       show("email", "正在发送验证邮件…");
-      withButton(button, function () {
+      captcha.run(function () {
         return accessSession().then(function (active) {
           if (!active || active.userId !== current.userId) throw new Error("请重新登录。");
           return authRequest("user", "PUT", { email: address }, active.accessToken, emailLink("auth.html"));
@@ -2003,9 +2024,9 @@
     }
     $("do-email").onclick = function () {
       if (!$("new-email").checkValidity()) return show("email", "请输入有效的新邮箱地址。", true);
-      changeEmail(this, $("new-email").value.trim());
+      changeEmail($("new-email").value.trim());
     };
-    $("resend-email").onclick = function () { changeEmail(this, pendingEmail); };
+    $("resend-email").onclick = function () { changeEmail(pendingEmail); };
     $("appeal").onclick = appealDialog;
 
     var pendingPassword = "";
@@ -2014,12 +2035,12 @@
       if (next.length < 8) return show("password", "密码至少 8 位。", true);
       if (next !== $("confirm-password").value) return show("password", "两次输入的密码不一致。", true);
       pendingPassword = next;
-      sendCode(this, "password");
+      sendCode("password");
     };
     $("password-code-submit").onclick = function () {
       var password = pendingPassword;
       if (!password) return show("password", "请先填写新密码并发送验证码。", true);
-      verifyCode(this, "password", function (access) {
+      verifyCode("password", function (access) {
         pendingPassword = "";
         return authRequest("user", "PUT", { password: password }, access).then(function () {
           $("new-password").value = "";
@@ -2030,9 +2051,9 @@
     };
 
     var verifiedDeletion = false;
-    $("ask-deletion").onclick = function () { sendCode(this, "deletion"); };
+    $("ask-deletion").onclick = function () { sendCode("deletion"); };
     $("deletion-code-submit").onclick = function () {
-      verifyCode(this, "deletion", function () {
+      verifyCode("deletion", function () {
         verifiedDeletion = true;
         $("ask-deletion").hidden = true;
         $("deletion-confirm").hidden = false;
@@ -2052,9 +2073,9 @@
       show("deletion", "正在提交注销申请…");
       var notified = false;
       var reason = "";
-      withButton(this, function () {
+      captcha.run(function (captchaToken) {
         return api("rpc/request_account_deletion", { method: "POST", body: {} }).then(function () {
-          return authRequest("otp", "POST", { email: current.email, create_user: false }, null,
+          return verifiedAuth("otp", { email: current.email, create_user: false }, captchaToken,
             emailLink("security.html?deletion=cancelled")).then(function () { notified = true; }).catch(function (error) {
             reason = "&reason=" + encodeURIComponent(error.message.slice(0, 120));
           });
@@ -2104,10 +2125,12 @@
     card.className = "card";
     card.innerHTML = '<h2 id="title">邮箱验证</h2><p class="status" id="status">正在读取验证结果…</p>' +
       '<div id="resend-auth-box" hidden><label class="field"><span>注册邮箱</span><input id="resend-auth-email" type="email" required /></label>' +
-      '<button type="button" class="pill text" id="resend-auth-button">重发验证邮件</button></div>' +
+      '<div class="auth-captcha" id="auth-captcha"></div>' +
+      '<button type="button" class="pill text" id="resend-auth-button" disabled>重发验证邮件</button></div>' +
       '<div class="dialogactions"><a class="pill primary" id="auth-continue" href="login">返回登录</a></div>';
     document.body.appendChild(card);
 
+    var captcha = window.hsTurnstile();
     if (verified) {
       $("title").textContent = "验证成功";
       $("auth-continue").textContent = "进入作业看板";
@@ -2116,6 +2139,7 @@
     } else if (params.has("error") || params.has("error_code") || params.has("access_token")) {
       $("title").textContent = "验证失败";
       $("resend-auth-box").hidden = false;
+      captcha.mount($("auth-captcha"), [$("resend-auth-button")]);
       message(params.get("error_code") === "otp_expired" ? "验证链接已经过期，请重新发送验证邮件。" :
         "无法确认邮箱验证结果，请重试或返回登录。", true);
     } else {
@@ -2123,8 +2147,8 @@
     }
     $("resend-auth-button").onclick = function () {
       if (!$("resend-auth-email").checkValidity()) return message("请输入注册时使用的邮箱。", true);
-      withButton(this, function () {
-        return resendSignup($("resend-auth-email").value.trim()).then(function () { message("验证邮件已重发，请查收。"); });
+      captcha.run(function (captchaToken) {
+        return resendSignup($("resend-auth-email").value.trim(), captchaToken).then(function () { message("验证邮件已重发，请查收。"); });
       }, function (error) { message("发送失败：" + error.message, true); });
     };
   }

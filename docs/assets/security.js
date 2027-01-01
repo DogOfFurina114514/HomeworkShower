@@ -65,15 +65,12 @@
   const emailStepNew = document.getElementById("email-step-new");
 
   /** 第 1 步：验证当前（旧）邮箱 —— 证明这个账号确实属于你 */
-  async function verifyOldEmail() {
+  async function verifyOldEmail(captchaToken) {
     const email = profile?.email || "";
     if (!email) return show(emailMessage, "没有拿到邮箱地址，请重新登录后再试。");
-    const button = document.getElementById("verify-old-email");
-    button.setAttribute("disabled", "");
     show(emailMessage, "正在发送验证邮件…", false);
     const redirectTo = new URL("security.html?emailchange=old", location.href).href;
-    const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo } });
-    button.removeAttribute("disabled");
+    const { error } = await client.auth.signInWithOtp({ email, options: { emailRedirectTo: redirectTo, captchaToken } });
     show(
       emailMessage,
       error ? hs.describeAuthError(error, "发送验证邮件") : `验证邮件已发送到 ${email}，请点开邮件里的链接（同时也会让你重新登录一次）。`,
@@ -89,10 +86,8 @@
       return show(emailMessage, "新邮箱和当前邮箱相同，无需修改。");
     }
 
-    changeEmailButton.setAttribute("disabled", "");
     show(emailMessage, "正在发送验证邮件…", false);
     const { error } = await client.auth.updateUser({ email: next });
-    changeEmailButton.removeAttribute("disabled");
 
     if (error) {
       const text = String(error.message || "").toLowerCase();
@@ -112,27 +107,23 @@
 
   async function resendEmail() {
     if (!pendingEmail) return;
-    resendButton.setAttribute("disabled", "");
     const { error } = await client.auth.updateUser({ email: pendingEmail });
-    resendButton.removeAttribute("disabled");
     show(emailMessage, error ? hs.describeAuthError(error, "重发验证邮件") : "验证邮件已重新发送，请查收（也看看垃圾箱）。", Boolean(error));
   }
 
   /** 更改密码：先发验证码，再在页面上校验，通过后直接设置新密码（不用邮件链接） */
-  async function sendPasswordCode() {
+  async function sendPasswordCode(captchaToken) {
     const next = newPasswordInput?.value || "";
     const confirm = confirmPasswordInput?.value || "";
     if (next.length < 8) return show(passwordMessage, "密码至少 8 位。");
     if (next !== confirm) return show(passwordMessage, "两次输入的密码不一致。");
 
     pendingPassword = next;
-    const button = document.getElementById("change-password");
-    button.setAttribute("disabled", "");
     show(passwordMessage, "正在发送验证码…", false);
     const { error } = await client.auth.resetPasswordForEmail(profile?.email || "", {
       redirectTo: new URL("security.html", location.href).href,
+      captchaToken,
     });
-    button.removeAttribute("disabled");
     if (error) return show(passwordMessage, hs.describeAuthError(error, "发送验证码"));
 
     if (passwordStepCode) passwordStepCode.hidden = false;
@@ -140,19 +131,15 @@
   }
 
   /** 校验验证码（recovery）→ 通过后直接改密码 */
-  async function confirmPasswordCode() {
+  async function confirmPasswordCode(captchaToken) {
     const token = (document.getElementById("password-code")?.value || "").trim();
     if (!/^\d{6,8}$/.test(token)) return show(passwordMessage, "请输入邮件里的数字验证码。");
-    const button = document.getElementById("submit-password-code");
-    button.setAttribute("disabled", "");
     show(passwordMessage, "正在校验…", false);
-    const { error } = await client.auth.verifyOtp({ email: profile?.email || "", token, type: "recovery" });
+    const { error } = await client.auth.verifyOtp({ email: profile?.email || "", token, type: "recovery", options: { captchaToken } });
     if (error) {
-      button.removeAttribute("disabled");
       return show(passwordMessage, hs.describeAuthError(error, "校验验证码"));
     }
     const { error: updateError } = await client.auth.updateUser({ password: pendingPassword });
-    button.removeAttribute("disabled");
     if (updateError) return show(passwordMessage, hs.describeAuthError(updateError, "设置新密码"));
     pendingPassword = "";
     if (passwordStepCode) passwordStepCode.hidden = true;
@@ -175,17 +162,14 @@
 
   /** 第 1 步：发"仅做验证"的邮件（reauthentication 模板），证明是本人操作。
       注意这里不发 Magic link —— Magic link 属于"收到注销申请"的通知邮件（第 3 步之后发）。 */
-  async function requestDeletion() {
+  async function requestDeletion(captchaToken) {
     const email = profile?.email || "";
     if (!email) return show(deletionMessage, "没有拿到邮箱地址，请重新登录后再试。");
 
-    const button = document.getElementById("request-deletion");
-    button.setAttribute("disabled", "");
     show(deletionMessage, "正在发送验证邮件…", false);
     const redirectTo = new URL("security.html?deletion=confirm", location.href).href;
     // 不用 reauthenticate（其 nonce 校验不稳定），改用 recovery 验证码
-    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo });
-    button.removeAttribute("disabled");
+    const { error } = await client.auth.resetPasswordForEmail(email, { redirectTo, captchaToken });
 
     if (!error) {
       if (deletionStepSend) deletionStepSend.hidden = true;
@@ -199,14 +183,11 @@
   }
 
   /** 第 2 步：校验验证码（reauthentication 的 nonce），通过后才进入短语确认 */
-  async function submitDeletionCode() {
+  async function submitDeletionCode(captchaToken) {
     const token = (document.getElementById("deletion-code")?.value || "").trim();
     if (!/^\d{6,8}$/.test(token)) return show(deletionMessage, "请输入邮件里的数字验证码。");
-    const button = document.getElementById("submit-deletion-code");
-    button.setAttribute("disabled", "");
     show(deletionMessage, "正在校验…", false);
-    const { error } = await client.auth.verifyOtp({ email: profile?.email || "", token, type: "recovery" });
-    button.removeAttribute("disabled");
+    const { error } = await client.auth.verifyOtp({ email: profile?.email || "", token, type: "recovery", options: { captchaToken } });
     if (error) return show(deletionMessage, hs.describeAuthError(error, "校验验证码"));
     if (deletionStepCode) deletionStepCode.hidden = true;
     if (deletionStepConfirm) deletionStepConfirm.hidden = false;
@@ -214,18 +195,15 @@
   }
 
   /** 第 3 步：短语逐字一致才允许提交；提交后立刻全平台登出 */
-  async function confirmDeletion() {
+  async function confirmDeletion(captchaToken) {
     const typed = (deletionInput?.value || "").trim();
     if (typed !== DELETION_PHRASE) {
       return show(deletionMessage, "输入的内容与确认短语不一致，请原样输入（注意标点）。");
     }
 
-    const button = document.getElementById("confirm-deletion");
-    button.setAttribute("disabled", "");
     show(deletionMessage, "正在提交注销申请…", false);
     const { error } = await client.rpc("request_account_deletion");
     if (error) {
-      button.removeAttribute("disabled");
       return show(deletionMessage, hs.describeAuthError(error, "提交注销申请"));
     }
 
@@ -237,7 +215,7 @@
     try {
       const { error: mailError } = await client.auth.signInWithOtp({
         email: profile?.email || "",
-        options: { emailRedirectTo: new URL("security.html?deletion=cancelled", location.href).href },
+        options: { emailRedirectTo: new URL("security.html?deletion=cancelled", location.href).href, captchaToken },
       });
       notified = !mailError;
       if (mailError) {
@@ -277,17 +255,25 @@
     if (emailField) emailField.value = profile.email || "";
     document.getElementById("account-email")?.replaceChildren(document.createTextNode(profile.email || ""));
 
-    document.getElementById("verify-old-email")?.addEventListener("click", () => void verifyOldEmail());
+    // 共用一个验证组件。updateUser 本身不接收 captchaToken，也要等待验证通过。
+    const captcha = window.hsTurnstile();
+    const submissions = [
+      [document.getElementById("verify-old-email"), verifyOldEmail, emailMessage],
+      [changeEmailButton, changeEmail, emailMessage],
+      [resendButton, resendEmail, emailMessage],
+      [changePasswordButton, sendPasswordCode, passwordMessage],
+      [document.getElementById("submit-password-code"), confirmPasswordCode, passwordMessage],
+      [document.getElementById("request-deletion"), requestDeletion, deletionMessage],
+      [document.getElementById("submit-deletion-code"), submitDeletionCode, deletionMessage],
+      [document.getElementById("confirm-deletion"), confirmDeletion, deletionMessage],
+    ];
+    captcha.mount(document.getElementById("security-captcha"), submissions.map(([button]) => button));
+    for (const [button, action, message] of submissions) {
+      button.addEventListener("click", () => captcha.run(action, () => show(message, "提交失败，请检查网络后重试。")));
+    }
     document.getElementById("appeal-close")?.addEventListener("click", () => document.getElementById("appeal-dialog")?.hide());
     document.getElementById("appeal-mail")?.addEventListener("click", mailAppeal);
-    changeEmailButton.addEventListener("click", () => void changeEmail());
-    resendButton?.addEventListener("click", () => void resendEmail());
     appealButton?.addEventListener("click", openAppeal);
-    changePasswordButton.addEventListener("click", () => void sendPasswordCode());
-    document.getElementById("submit-password-code")?.addEventListener("click", () => void confirmPasswordCode());
-    document.getElementById("request-deletion")?.addEventListener("click", () => void requestDeletion());
-    document.getElementById("submit-deletion-code")?.addEventListener("click", () => void submitDeletionCode());
-    document.getElementById("confirm-deletion")?.addEventListener("click", () => void confirmDeletion());
     document.getElementById("cancel-deletion-request")?.addEventListener("click", () => void cancelDeletion());
 
     const params = new URLSearchParams(location.search);

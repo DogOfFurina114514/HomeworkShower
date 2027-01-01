@@ -443,6 +443,7 @@
     hydrateLocalImages(document);
     var styles = [];
     var files = ["assets/content-scrollbar.js"];
+    if (needsCaptcha(page)) files.push("assets/turnstile.js");
     var badge = page === "index" || (edition === "simple" && /^(auth|login|publish)$/.test(page));
     if (edition === "full") {
       styles.push("assets/app.css");
@@ -837,8 +838,13 @@
     applyRouteInlineStyles(doc);
   }
 
+  function needsCaptcha(routePage) {
+    return /^(login|security|auth)$/.test(routePage) && !window.hsTurnstile;
+  }
+
   function loadRouteScripts(routePage) {
     var files = ROUTE_SCRIPTS[routePage] || [];
+    if (needsCaptcha(routePage)) files = ["assets/turnstile.js"].concat(files);
     var chain = Promise.resolve();
     for (var index = 0; index < files.length; index++) {
       chain = chain.then(function (file) {

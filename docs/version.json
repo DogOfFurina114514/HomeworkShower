@@ -1,10 +1,10 @@
 {
-  "webVersion": "53",
-  "webVersionCode": 53,
-  "assetVersion": "v129",
+  "webVersion": "54",
+  "webVersionCode": 54,
+  "assetVersion": "v130",
   "updatedAt": "2027-01-01",
   "entry": "index.html",
-  "webNote": "网页热更新 53：浏览器开屏标题居中 0.5 秒后移至左上角，中央显示加载控件，加载完成后开屏向右退出。App 内网页直接显示左上角标题和加载控件，不重复播放开场。资源 v129，静态缓存 v2。",
+  "webNote": "网页热更新 54：完整版和简版登录、注册、重发验证邮件及安全中心接入 Cloudflare Turnstile，验证令牌随 Supabase Auth 请求提交。资源 v130。",
   "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
