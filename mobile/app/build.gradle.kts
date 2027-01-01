@@ -38,8 +38,8 @@ android {
     targetSdk = 34
     // App 版本号规则：26.1.0 = 年份(26).大功能(1).小补丁(0)，打包号 260100
     // 注意：这与网页版本（docs/version.json 里的 webVersionCode，纯递增数字）是两套。
-    versionCode = 260103
-    versionName = "26.1.3"
+    versionCode = 270000
+    versionName = "27.0.0"
   }
 
   signingConfigs {

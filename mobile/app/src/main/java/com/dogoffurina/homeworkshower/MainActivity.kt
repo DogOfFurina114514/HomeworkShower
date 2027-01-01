@@ -13,7 +13,7 @@ import android.util.TypedValue
 import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -26,6 +26,7 @@ import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.TextView
+import androidx.core.view.doOnPreDraw
 import androidx.webkit.WebViewAssetLoader
 import com.google.android.material.R as MaterialR
 import com.google.android.material.progressindicator.LinearProgressIndicator
@@ -37,7 +38,7 @@ import java.util.concurrent.Executors
  * 极简 WebView 壳 + 应用内更新。
  *
  * 启动顺序：
- *   开屏「正在检查更新」→ 读 version.json（GitHub Pages，失败回退 Supabase）
+ *   原生开屏「作业」→「正在检查更新」→ 读 version.json（GitHub Pages，失败回退 Supabase）
  *     两个来源都连不上 → 开屏直接显示网络错误，不进主界面（进去了也看不到作业）
  *   有本体更新 → 弹本体更新弹窗（可选的「稍后」、强制的「退出」）
  *   网页缺失或有热更新 → 自动下载，完成后进入主界面
@@ -82,10 +83,9 @@ class MainActivity : Activity() {
         }
 
         try {
-            WebView.setWebContentsDebuggingEnabled(false)
             root = FrameLayout(this)
             setContentView(root)
-            startUpdateCheck()
+            showLaunchSplash()
         } catch (error: Throwable) {
             showCrash(error)
         }
@@ -95,6 +95,39 @@ class MainActivity : Activity() {
 
     private fun dp(value: Int): Int =
         TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_DIP, value.toFloat(), resources.displayMetrics).toInt()
+
+    private fun splashTitle() = TextView(this).apply {
+        text = "作业"
+        setTextAppearance(MaterialR.style.TextAppearance_Material3_HeadlineSmall)
+        setTextSize(TypedValue.COMPLEX_UNIT_SP, 26f)
+        setTypeface(typeface, android.graphics.Typeface.BOLD)
+        setTextColor(Color.parseColor("#006877"))
+        gravity = Gravity.START
+    }
+
+    /** 仅启动时播放。首帧先显示标题，移动结束后才能请求版本；重试直接检查。 */
+    private fun showLaunchSplash() {
+        val title = splashTitle()
+        root.addView(FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+            addView(title, FrameLayout.LayoutParams(
+                ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER
+            ))
+        })
+        title.doOnPreDraw {
+            main.postDelayed({
+                if (isFinishing || isDestroyed) return@postDelayed
+                title.animate()
+                    .translationX((dp(22) - title.left).toFloat())
+                    .translationY((dp(20) - title.top).toFloat())
+                    .setDuration(660L)
+                    .setInterpolator(PathInterpolator(0.2f, 0f, 0f, 1f))
+                    .withEndAction {
+                        if (!isFinishing && !isDestroyed) startUpdateCheck()
+                    }.start()
+            }, 500L)
+        }
+    }
 
     /**
      * 开屏即界面：检查更新、更新本身都在这里显示，不再往上叠弹窗。
@@ -235,12 +268,7 @@ class MainActivity : Activity() {
             setBackgroundColor(Color.WHITE)
             setPadding(dp(22), dp(20), dp(22), dp(16))
         }
-        page.addView(TextView(this).apply {
-            text = "作业"
-            setTextAppearance(MaterialR.style.TextAppearance_Material3_HeadlineSmall)
-            setTextColor(Color.parseColor("#006877"))
-            gravity = Gravity.START
-        })
+        page.addView(splashTitle())
 
         // 上方一段弹性空白 + 内容 + 下方一段弹性空白：这样内容才是"剩余空间的中间"，
         // 只给内容加 weight=1 会让它贴着标题往下排（看着偏上）。
@@ -537,11 +565,10 @@ class MainActivity : Activity() {
                 existing.reload()
                 return
             }
-            currentSplashPage = null
-            root.overlay.clear()
-            root.removeAllViews()
+            // 在原生加载页后面创建 WebView，避免初始白屏打断左上角标题。
+            showSplash(message = "正在载入页面…", loading = true)
             root.addView(
-                buildWebView(),
+                buildWebView(), 0,
                 FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)
             )
         } catch (error: Throwable) {
@@ -550,6 +577,7 @@ class MainActivity : Activity() {
     }
 
     private fun buildWebView(): View {
+        WebView.setWebContentsDebuggingEnabled(false)
         val view = WebView(this)
         webView = view
 
@@ -608,6 +636,14 @@ class MainActivity : Activity() {
         val loader = buildAssetLoader()
 
         view.webViewClient = object : WebViewClient() {
+            // 首帧可见即交给网页开屏；不能等外部资源全部完成才露出网页的退出动画。
+            override fun onPageCommitVisible(view: WebView, url: String) {
+                val splash = currentSplashPage ?: return
+                currentSplashPage = null
+                root.overlay.clear()
+                root.removeView(splash)
+            }
+
             override fun shouldInterceptRequest(
                 webView: WebView?,
                 request: WebResourceRequest?

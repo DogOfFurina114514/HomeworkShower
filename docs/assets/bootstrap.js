@@ -4,6 +4,7 @@
   var root = document.documentElement;
   var page = script.getAttribute("data-page");
   var edition = script.getAttribute("data-edition") || "full";
+  var inApp = location.hostname === "appassets.androidplatform.net";
   var base = script.src.split("assets/bootstrap.js")[0];
   var version = script.src.split("assets/bootstrap.js")[1];
   if (!window.Promise) {
@@ -275,7 +276,7 @@
     var sw = navigator.serviceWorker;
     var host = location.hostname;
     var dev = /^(127\.0\.0\.1|localhost|\[::1\])$/.test(host);
-    if (!sw || !window.isSecureContext || host === "appassets.androidplatform.net" ||
+    if (!sw || !window.isSecureContext || inApp ||
         (dev && !/[?&]cache=1(?:&|$)/.test(location.search))) return null;
     return sw;
   }
@@ -301,7 +302,7 @@
     if (!staticCacheSw() || !window.caches) return Promise.resolve(null);
     try {
       var scope = new URL(base);
-      var cacheName = "hs-static-v1:" + scope.pathname;
+      var cacheName = "hs-static-v2:" + scope.pathname;
       var catalogUrl = new URL("__hs_release__", scope).href;
       return caches.has(cacheName).then(function (exists) {
         if (!exists) return false;
@@ -411,8 +412,7 @@
       indicator.appendChild(material);
       return Promise.resolve(material.updateComplete).then(function () {
         if (splash.classList.contains("is-error")) return;
-        indicator.hidden = false;
-        splash.hidden = false;
+        indicator.classList.add("has-material");
         return afterPaint();
       });
     }).catch(function () { /* An optional indicator must not block the page. */ });
@@ -426,36 +426,16 @@
     if (pending.length) return limit(Promise.all(pending), 400).catch(function () {});
   }
 
-  /* 开屏动画：居中的「作业」非线性地平移到左上角真实标题的位置，随后淡出整层。 */
+  /* 浏览器开场与资源加载并行。App 在原生检查更新前已经播过开场。 */
   function playSplashIntro(splash) {
-    var title = splash.querySelector(".hs-splash__title");
-    if (!title || prefersReducedMotion()) return Promise.resolve();
-    var first = title.getBoundingClientRect();
-    if (!first.width || !first.height) return Promise.resolve();
-    var siteTitle = document.getElementById("site-title");
-    var last = siteTitle ? siteTitle.getBoundingClientRect() : null;
-    if (!last || !last.width || !last.height) {
-      /* 没有顶栏标题的页面：退化为移动到左上角默认位置。 */
-      last = { left: 22, top: 20, width: first.width, height: first.height };
-    }
-    var scale = last.width / first.width;
-    var dx = last.left - first.left;
-    var dy = last.top - first.top;
-    void title.offsetWidth; /* 强制回流，确保起点被应用后再触发过渡 */
-    title.style.transition = "transform 660ms cubic-bezier(0.2, 0, 0, 1)";
-    title.style.transform =
-      "translate(" + dx + "px, " + dy + "px) scale(" + scale + ")";
+    if (inApp || prefersReducedMotion()) return Promise.resolve();
+    splash.classList.add("is-intro");
     return new Promise(function (resolve) {
-      var settled = false;
-      function finish() {
-        if (settled) return;
-        settled = true;
-        resolve();
-      }
-      title.addEventListener("transitionend", function (event) {
-        if (event.propertyName === "transform") finish();
-      });
-      window.setTimeout(finish, 780);
+      window.setTimeout(resolve, 500);
+    }).then(function () {
+      if (splash.classList.contains("is-error")) return;
+      splash.classList.remove("is-intro");
+      return waitForTransition(splash.querySelector(".hs-splash__title"), 660);
     });
   }
 
@@ -1076,21 +1056,18 @@
     splash.id = "hs-splash";
     splash.hidden = false;
     splash.innerHTML = '<strong class="hs-splash__title">\u4f5c\u4e1a</strong>' +
-      '<div class="hs-splash__center"><div class="hs-splash__indicator" aria-hidden="true" hidden>' +
+      '<div class="hs-splash__center"><div class="hs-splash__indicator" aria-hidden="true">' +
       '<svg class="hs-splash__check" viewBox="0 0 32 32" focusable="false">' +
       '<path d="M8.5 16.5 14 22 24 10.5"></path></svg></div>' +
       '<span role="status">\u6b63\u5728\u8f7d\u5165\u9875\u9762\u2026</span>' +
       '<span class="hs-splash__hint" hidden>\u9996\u6b21\u52a0\u8f7d\u53ef\u80fd\u9700\u8981\u4e00\u70b9\u65f6\u95f4</span>' +
       '<button type="button" class="hs-splash__retry" hidden>\u91cd\u8bd5</button></div>';
+    var intro = playSplashIntro(splash);
     document.body.insertBefore(splash, document.body.firstChild);
     var indicator = splash.querySelector(".hs-splash__indicator");
     var hint = splash.querySelector(".hs-splash__hint");
     var retry = splash.querySelector(".hs-splash__retry");
     retry.onclick = function () { location.reload(); };
-    /* 开屏至少居中停留 0.5 秒，再开始飞向左上角。 */
-    var introHold = new Promise(function (resolve) {
-      window.setTimeout(resolve, prefersReducedMotion() ? 0 : 500);
-    });
 
     if (readFirstLoadState() !== "ok") {
       checkStaticCache().then(function (cached) {
@@ -1102,12 +1079,12 @@
           writeFirstLoadState("pending");
         }
         if (state !== "pending" && cached !== false) return;
-        if (splash.classList.contains("is-done") || splash.classList.contains("is-error")) return;
+        if (indicator.classList.contains("is-success") || splash.classList.contains("is-error")) return;
         if (hint) hint.hidden = false;
       }).catch(function () {});
     }
 
-    Promise.resolve().then(setupCache).then(function () {
+    var ready = Promise.resolve().then(setupCache).then(function () {
       var theme = loadTheme().then(function () {
         var ink = root.style.getPropertyValue("--holiday-ink");
         if (ink) splash.style.setProperty("--hs-splash-accent", ink);
@@ -1115,30 +1092,27 @@
       return Promise.all([theme, showMaterialLoader(splash, indicator)]);
     }).then(loadPage).then(imagesAndFonts).then(afterPaint).then(function () {
       return settleSplash(splash);
-    }).then(function () {
-      return introHold;
-    }).then(function () {
-      return playSplashIntro(splash);
+    });
+
+    Promise.all([intro, ready]).then(function () {
+      return setLoadingSuccess(splash);
     }).then(function () {
       if (staticCacheSw()) writeFirstLoadState("ok");
       boot.active = false;
-      /* 标题已飞到真实标题位置，隐藏它让下面的正式标题无缝接管。 */
-      var title = splash.querySelector(".hs-splash__title");
-      if (title) title.style.visibility = "hidden";
       root.classList.add("hs-splash-exiting");
       root.classList.remove("hs-booting");
       splash.classList.add("is-done");
       splash.setAttribute("aria-hidden", "true");
-      var exitDuration = prefersReducedMotion() ? 0 : TRANSITION_MS;
-      window.setTimeout(function () {
+      waitForTransition(splash, prefersReducedMotion() ? 0 : TRANSITION_MS).then(function () {
         if (splash.parentNode) splash.parentNode.removeChild(splash);
         root.classList.remove("hs-splash-exiting");
-      }, exitDuration + 80);
+      });
       setupRouter();
       if (boot.warm) boot.warm();
     }).catch(function (error) {
       if (window.console) console.error("[HomeworkShower]", error);
       if (staticCacheSw() && readFirstLoadState() !== "ok") writeFirstLoadState("pending");
+      splash.classList.remove("is-intro");
       splash.classList.add("is-error");
       indicator.hidden = true;
       if (hint) hint.hidden = true;

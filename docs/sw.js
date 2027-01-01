@@ -1,6 +1,6 @@
 /* Static files only. Live homework, account data and third-party requests stay on the network. */
 const scope = new URL(self.registration.scope);
-const cacheName = `hs-static-v1:${scope.pathname}`;
+const cacheName = `hs-static-v2:${scope.pathname}`;
 const store = caches.open(cacheName);
 const catalogKey = new URL("__hs_release__", scope);
 const excluded = new Set([".nojekyll", "CNAME", "manifest.json", "version.json", "sw.js"]);
@@ -14,29 +14,29 @@ let lastCheck = 0;
 
 self.addEventListener("install", (event) => event.waitUntil(self.skipWaiting()));
 self.addEventListener("activate", (event) => event.waitUntil((async () => {
-  await self.clients.claim();
   // sw.js 本身更新时（旧版缓存里已有清单），让已经打开的页面自动重载一次，
   // 否则旧页面会继续运行旧脚本，用户仍需手动刷新。
   let hasCatalog = false;
   try {
-    if (await caches.has(cacheName)) {
-      const cache = await caches.open(cacheName);
-      hasCatalog = Boolean(await cache.match(catalogKey));
-    }
+    // 升级缓存版本时也要识别上一版的已打开页面，只清理本站点的旧缓存。
+    const previous = `hs-static-v1:${scope.pathname}`;
+    hasCatalog = Boolean(await caches.match(catalogKey, { cacheName }) ||
+      await caches.match(catalogKey, { cacheName: previous }));
+    await caches.delete(previous);
   } catch (error) {
     /* 缓存不可用时只接管客户端，不强制重载 */
   }
+  await self.clients.claim();
   if (!hasCatalog) return;
   const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
-  await Promise.all(clients.map(async (client) => {
-    try {
-      const url = new URL(client.url);
-      if (url.origin === scope.origin && url.pathname.startsWith(scope.pathname) &&
-          typeof client.navigate === "function") await client.navigate(client.url);
-    } catch (error) {
-      /* 页面正在关闭或浏览器不允许导航时忽略 */
+  for (const client of clients) {
+    const url = new URL(client.url);
+    if (url.origin === scope.origin && url.pathname.startsWith(scope.pathname) &&
+        typeof client.navigate === "function") {
+      // 新导航要等 activate 完成才能被接管，不能在 activate 里反过来等它结束。
+      client.navigate(client.url).catch(() => {});
     }
-  }));
+  }
 })()));
 
 function snapshot(manifest) {

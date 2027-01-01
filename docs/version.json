@@ -1,10 +1,10 @@
 {
-  "webVersion": "52",
-  "webVersionCode": 52,
-  "assetVersion": "v128",
+  "webVersion": "53",
+  "webVersionCode": 53,
+  "assetVersion": "v129",
   "updatedAt": "2027-01-01",
   "entry": "index.html",
-  "webNote": "网页热更新 52：新增 App 27.0.0 开屏 Splash（打开时「作业」居中、其余控件隐藏，停留 0.5 秒后非线性飞向左上角标题位，随后淡出露出页面其他部分）。配套资源版本 v128。",
+  "webNote": "网页热更新 53：浏览器开屏标题居中 0.5 秒后移至左上角，中央显示加载控件，加载完成后开屏向右退出。App 内网页直接显示左上角标题和加载控件，不重复播放开场。资源 v129，静态缓存 v2。",
   "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
@@ -22,7 +22,7 @@
   "apkVersion": "27.0.0",
   "apkVersionCode": 270000,
   "apkMandatory": false,
-  "apkNotes": "27.0.0：新增开屏 Splash —— 打开时「作业」二字居中显示、其余控件全部隐藏，停留 0.5 秒后以非线性动画平移到左上角标题位置，随即淡出并显示页面其他部分。保留 M3 加载动画与波浪进度条。",
+  "apkNotes": "27.0.0：打开 App 时先显示原生开屏，「作业」居中停留 0.5 秒后移到左上角，再开始检查更新。进入网页时不重复播放开场。本版启用新签名，如已安装旧版，需卸载后重新安装。",
   "manifestUrl": "https://homework.fucku.top/manifest.json",
   "fallback": {
     "supabaseUrl": "https://kmzcebxhewlihgqzfaqw.supabase.co",

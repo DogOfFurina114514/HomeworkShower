@@ -1,7 +1,7 @@
 {
-  "version": "52",
-  "versionCode": 52,
-  "assetVersion": "v128",
+  "version": "53",
+  "versionCode": 53,
+  "assetVersion": "v129",
   "entry": "index.html",
   "files": [
     {
@@ -11,7 +11,7 @@
     },
     {
       "path": "404.html",
-      "hash": "704a47bf2e6683e9f70c55fc8149bd68ecdd5da7826beaa0cad631e03f5f682b",
+      "hash": "e6e7e8023d0ebe8cf5fb4b66afaeea3ba86639b7d900a37ed35260e08af4d3fa",
       "bytes": 4369
     },
     {
@@ -46,8 +46,8 @@
     },
     {
       "path": "assets/bootstrap.js",
-      "hash": "3968b1810464c8b898760008de935eca0a3f67bdb3baf52db0c6e678d5e75b0b",
-      "bytes": 44034
+      "hash": "6a7659a55a069d45318734c6db1ec43a65350a94253dc331ab73067fba719a37",
+      "bytes": 42755
     },
     {
       "path": "assets/client.js",
@@ -136,8 +136,8 @@
     },
     {
       "path": "assets/splash.css",
-      "hash": "649a58f734ffab109060528b0e2e1ae0f26cce38a28299ddcc830a184b2f9673",
-      "bytes": 7210
+      "hash": "007d489ab6c69c599e8036e000065192d5cc99426b9ce244a0a46fb1cd336580",
+      "bytes": 7881
     },
     {
       "path": "assets/status-widget.css",
@@ -161,47 +161,47 @@
     },
     {
       "path": "auth.html",
-      "hash": "f0e4ec8549d499285a566000bebbedeba2971aab6b9d1bc1b2a8ab455ac19dbe",
+      "hash": "96cbda0d21b8d43c86160349ac1a302b2d6a88e6e504d56288d76b5a8d2a9353",
       "bytes": 7806
     },
     {
       "path": "ban.html",
-      "hash": "87742b6a613bafd822445e7d5782d8825dc7399eaa03ec25e92a7d06ceba0228",
+      "hash": "4d46272198d79585c90ddd00d23286fe8c544667483cb88c47b3d5ec6040a043",
       "bytes": 7237
     },
     {
       "path": "deleted.html",
-      "hash": "48f0ba967b4b80b6b3d63cc9b75190601dda1272d7cbda03f3eb7342f785eb4b",
+      "hash": "c372e544f3bd75f2b2238ae9869c1ed7caf5a9844473452c6492ccbcdc5fa673",
       "bytes": 7978
     },
     {
       "path": "holidays.html",
-      "hash": "f3f7292ee073be7411699e4122b0dddcf0ab42b3586fafdcffdf16f5abed8bb4",
+      "hash": "799638ec20ed7dc7661265a151de01ee26dbd0f1008493a90ab1eecef22d99da",
       "bytes": 2436
     },
     {
       "path": "index.html",
-      "hash": "283b9d122844efcbff09649dff370cdbeb765e84feb723a4d88171a475d6df66",
+      "hash": "d1a7058c20035b2f4f496ef310b29ee7e95f2c25acaba22b97e19b8f865696a5",
       "bytes": 28155
     },
     {
       "path": "login.html",
-      "hash": "010878ba11c65130dfde7b58feb2aa690b4b3e7e1a8754442cd9c595510e1c75",
+      "hash": "e44c9eab48d0d7c1e14f35715f099dfbd9ca345d5c53d4fedad9dbd256ac4669",
       "bytes": 10762
     },
     {
       "path": "publish.html",
-      "hash": "aa5c6744524c0a6257694a87e90311c734871f3a98888f9687990a653284c4ab",
+      "hash": "64593b8899ba4b661e4bbdbfef54b50639ef58b53a3b650bda212c820d5dcff2",
       "bytes": 12207
     },
     {
       "path": "security.html",
-      "hash": "e4633dcaa9fb5148bc8b51696c9c822641c873b8bd2f411f6557bb8151c8c76d",
+      "hash": "948f5e1d4ddc9800deb319b24ef7a8d24e26c35d95b7d2e6b3c615914cba0836",
       "bytes": 15779
     },
     {
       "path": "simple/auth.html",
-      "hash": "fc487fa7df3e1fd9658c58586d2ebff4ce4c09163b7ce1729258528bfff08816",
+      "hash": "8974986d96cc7b5033717e61a064df156c2a2f2587d19bbf88d4b29f9fbfae91",
       "bytes": 806
     },
     {
@@ -216,38 +216,38 @@
     },
     {
       "path": "simple/holidays.html",
-      "hash": "e732122d66eb9b2e52bc58ca60646febd7d430634b9acd9fedc7c64e6f3aa601",
+      "hash": "4c92f237dcaa8738c9f914bfb895d5712071afd7ba394a870993a23292947560",
       "bytes": 1043
     },
     {
       "path": "simple/index.html",
-      "hash": "bd11d008ec766035fd856c1f83499dd87d8c7f7754e5496c65f1a0348fb2ad9f",
+      "hash": "0e71a85122824e55726faee6abd6520dd0e54b3c5733102ab93ccedfd0fddb6a",
       "bytes": 1062
     },
     {
       "path": "simple/login.html",
-      "hash": "3bfe056edf652c6904e9bb291796711c4aa1f7d291353c86a5e35c54f7407570",
+      "hash": "7bd2ac3796bc5b4aa6385121faaf1416111ffbdafb7b3f04fef5f21863cf4f04",
       "bytes": 801
     },
     {
       "path": "simple/publish.html",
-      "hash": "11615211b8881fd6fc85331366e6b6a168ceae97adbfbe5d46d50f3421bc7036",
+      "hash": "6f2b406952572e21b4bde01238837effe240d78883b411282550ded2ef410271",
       "bytes": 799
     },
     {
       "path": "simple/security.html",
-      "hash": "abe603401ab7d1f814dc21089a63919e78742275b6752373ceebd02734a95e9e",
+      "hash": "b93c963e75bde9cfb5ccb049a6c3378acd3b40f1975dc6a7255694cd48d2fb11",
       "bytes": 802
     },
     {
       "path": "simple/timemachine.html",
-      "hash": "9fddc4e7cbb2de948e9be9ac26d75d1c7a1496a372bde858222537af4578af0d",
+      "hash": "c0468b9b28de0114e84afb3ad2861c45a7ac36503b06899dbc295f1198b1cec9",
       "bytes": 1081
     },
     {
       "path": "sw.js",
-      "hash": "c00961f5329e83189060e99dd1e2e3eef99b9bbebb10134cddb51b94ea487e85",
-      "bytes": 10370
+      "hash": "1dbc67839735da7d2f5a74135bedc549807a72e1972f4a3c63a6f0fa64a8f723",
+      "bytes": 10545
     },
     {
       "path": "themes/autumn-equinox.html",
@@ -486,12 +486,12 @@
     },
     {
       "path": "timemachine.html",
-      "hash": "bb60a71a619c7fb25db138f4c5b243708596abc5de3fe00e0677db0c52622119",
+      "hash": "dda52127420e1f38cb76a931c64e62b92264cd9aa62d9ec8aefd8fdc4fdd055a",
       "bytes": 28128
     },
     {
       "path": "unsupport.html",
-      "hash": "60ed9df0bf69161dfb892cfc79b2b685c3a7b168aee450f3359711758e3fa8d2",
+      "hash": "2096a673e13036e67d68c6a237eb5b71463804f297ab32c6ca8db389a04811f5",
       "bytes": 4930
     },
     {
@@ -516,8 +516,8 @@
     },
     {
       "path": "version.json",
-      "hash": "632b2fa2c5226a442623453ac870b2b7f737a13dde56953da576db034c319cdc",
-      "bytes": 2070
+      "hash": "89b84660798bd9d7a8adfc51b5b570730202b027fcb8616a6f58ec83ba993790",
+      "bytes": 2074
     }
   ]
 }
