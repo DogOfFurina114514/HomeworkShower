@@ -2,6 +2,8 @@
 
 用中文沟通，只修改用户指定的功能和对应的发布版本。不要擅自更换签名、改变强制更新规则、执行数据库迁移或发布其他版本。
 
+**推送必须走代理。** 当前本机使用 `http://127.0.0.1:26561`。可用 `git -c http.proxy=http://127.0.0.1:26561 push origin HEAD:main` 显式指定；GitHub Release 上传工具也要单独配置代理，不要假定它会读取 Git 的设置。代理不可用时先告知用户，不要改用直连。
+
 ## 项目架构
 
 - `docs/` 是 GitHub Pages 站点和 App 网页资源的唯一发布源，线上地址为 `https://homework.fucku.top/`。完整版使用 M3E，`docs/simple/` 是浏览器简版。共用的 `assets/bootstrap.js` 保持 ES5 语法，负责启动、资源加载和完整版站内切页；开屏样式在 `assets/splash.css`。
