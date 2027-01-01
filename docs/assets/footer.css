@@ -74,7 +74,11 @@
 
   #license-footer a { color: #83d2e3; }
 
-  .footer-info img[src*="agplv3.svg"],
+  /* AGPLv3 保留紫色色相，只反转明暗；单独 invert 会变成绿色。 */
+  .footer-info img[src*="agplv3.svg"] {
+    filter: invert(1) hue-rotate(180deg);
+  }
+
   .footer-support__github img,
   .simple-license__links img[src*="github"] {
     filter: invert(1);

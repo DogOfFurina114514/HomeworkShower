@@ -1,10 +1,10 @@
 {
-  "webVersion": "57",
-  "webVersionCode": 57,
-  "assetVersion": "v133",
+  "webVersion": "58",
+  "webVersionCode": 58,
+  "assetVersion": "v134",
   "updatedAt": "2027-01-01",
   "entry": "index.html",
-  "webNote": "网页热更新 57：伸缩底栏新增技术支持区，宽屏左右排列，窄屏自动切换为上下排列。深色模式下 AGPLv3、GitHub 和 GitHub Pages 标志反色，Supabase 与 Cloudflare 使用深色版标志。资源 v133。",
+  "webNote": "网页热更新 58：深色模式下 AGPLv3 徽章保留紫色色相，由深紫变为浅紫，浅色模式保持原色。资源 v134。",
   "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
