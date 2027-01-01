@@ -1259,6 +1259,10 @@ html body button {
   width: 100%;
 }
 
+.auth__submit {
+  margin-top: -8px; /* 卡片行距 18px，验证框距上方输入框 10px。 */
+}
+
 .auth-captcha {
   min-width: 0;
   min-height: 65px;

@@ -342,6 +342,8 @@
       ".actions-block{display:flex;margin-top:12px}",
       ".actions-block .pill{flex:1;justify-content:center}",
     ".field{display:block;margin:0 0 14px}",
+    "#login-captcha{margin-top:-4px}",
+    "#login-captcha + .actions-block{margin-top:10px}",
     ".field>span{display:block;margin-bottom:6px;font-size:13px;color:#3f484a}",
     ".field input,.field textarea{width:100%;min-height:44px;padding:10px 14px;border:1px solid #6f797b;border-radius:10px;background:#eff4f6;color:#171d1e;font:inherit;font-size:16px}",
     ".field textarea{min-height:150px;resize:vertical;font-size:14px}",
@@ -1689,14 +1691,10 @@
     if (session()) return void location.replace(destination);
 
     var captcha = window.hsTurnstile();
-    function mountCaptcha() {
-      captcha.mount($("login-captcha"), [$("submit"), $("resend-signup")]);
-    }
-    mountCaptcha();
+    captcha.mount($("login-captcha"), [$("submit"), $("resend-signup")]);
     function setMode(next) {
       if (mode === next) return;
       mode = next;
-      mountCaptcha();
       var registering = next === "register";
       $("confirm-row").hidden = !registering;
       $("password").setAttribute("autocomplete", registering ? "new-password" : "current-password");

@@ -58,6 +58,11 @@ html.hs-cursor-visible .corner.hs-cursor-corner,
   html.hs-custom-cursor body * {
     cursor: none !important;
   }
+
+  html.hs-custom-cursor #hs-turnstile-slot,
+  html.hs-custom-cursor #hs-turnstile-slot * {
+    cursor: auto !important;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {

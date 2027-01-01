@@ -77,6 +77,7 @@
   var spin = SPIN;
   var recoverT = 1;
   var activeTarget = null;
+  var captchaTarget = null;
   var activeOverlay = null;
   var overlayStack = [];
   var snapTargetRot = 0;
@@ -515,7 +516,24 @@
     }
   }
 
+  // 跨域 iframe 不会冒泡内部指针坐标。保留四角吸附，用原生指针完成框内点击。
+  function updateCaptchaTarget() {
+    var slot = document.getElementById("hs-turnstile-slot");
+    if (slot && hasPointer && !touchMode && !document.hidden && !reducedMedia.matches && slot.matches(":hover")) {
+      if (captchaTarget !== slot || activeTarget !== slot) enterSnap(slot);
+      captchaTarget = slot;
+      dot.style.visibility = "hidden";
+      setCursorVisible(true);
+    } else if (captchaTarget) {
+      if (activeTarget === captchaTarget) leaveSnap();
+      captchaTarget = null;
+      dot.style.visibility = "";
+      if (!pointerInside) setCursorVisible(false);
+    }
+  }
+
   function update(dt) {
+    updateCaptchaTarget();
     if (activeTarget) {
       if (
         !activeTarget.isConnected ||
@@ -709,7 +727,7 @@
   }
 
   function styleShadowRoot(shadow) {
-    if (!shadow) return;
+    if (!shadow || composedClosest(shadow.host, "#hs-turnstile-slot")) return;
     rememberShadowRoot(shadow);
     if (shadow.__hsCursorStyled) return;
     var style = document.createElement("style");

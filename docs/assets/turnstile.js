@@ -27,6 +27,27 @@
     return loading;
   }
 
+  // 按 Turnstile 的实际尺寸预留空间；占位框在控件下层，不遮挡交互。
+  function prepareSlot(widget) {
+    widget.compact = widget.host.clientWidth < 300;
+    var slot = document.createElement("div");
+    slot.id = "hs-turnstile-slot";
+    slot.style.cssText = "position:relative;margin:0 auto;" +
+      (widget.compact ? "width:150px;height:140px" : "width:100%;height:65px");
+    var placeholder = document.createElement("div");
+    placeholder.setAttribute("role", "status");
+    placeholder.textContent = "正在加载人机验证";
+    placeholder.style.cssText = "position:absolute;top:0;left:0;width:100%;height:100%;" +
+      "display:flex;align-items:center;justify-content:center;background:#e5e5e5;color:#525252;pointer-events:none";
+    var target = document.createElement("div");
+    target.style.position = "relative";
+    slot.appendChild(placeholder);
+    slot.appendChild(target);
+    widget.host.appendChild(slot);
+    widget.placeholder = placeholder;
+    return target;
+  }
+
   // 每页只保留当前表单的实例。令牌只存在闭包内，不写入表单、URL 或存储。
   window.hsTurnstile = function () {
     var scope = window.hsBoot && window.hsBoot.page;
@@ -65,6 +86,7 @@
       if (current !== widget || widget.busy) return;
       setToken(widget, "");
       if (widget.id != null) {
+        widget.placeholder.hidden = false;
         try { window.turnstile.reset(widget.id); } catch (error) { failed(widget); }
       }
     }
@@ -74,12 +96,10 @@
       if (scope && !scope.active) return;
       var widget = current = { host: host, buttons: buttons, id: null, busy: false };
       setToken(widget, "");
-      host.textContent = "正在加载人机验证…";
+      var target = prepareSlot(widget);
       loadApi().then(function (api) {
         if (current !== widget) return;
-        host.textContent = "";
-        widget.compact = host.clientWidth < 300;
-        widget.id = api.render(host, {
+        widget.id = api.render(target, {
           sitekey: window.HOMEWORK_SHOWER_CONFIG.turnstileSiteKey,
           size: widget.compact ? "compact" : "flexible",
           theme: "auto",
@@ -89,11 +109,14 @@
           "refresh-timeout": "never",
           callback: function (token) {
             if (current !== widget || widget.busy) return;
+            widget.placeholder.hidden = true;
             widget.retried = false;
             setToken(widget, token);
           },
           "before-interactive-callback": function () {
-            if (current === widget) setToken(widget, "");
+            if (current !== widget) return;
+            widget.placeholder.hidden = true;
+            setToken(widget, "");
           },
           "expired-callback": function () { reset(widget); },
           "timeout-callback": function () { reset(widget); },
@@ -135,7 +158,7 @@
         if (event.persisted && current) reset(current);
       });
       scope.on(window, "resize", function () {
-        if (!current || current.busy || current.id == null) return;
+        if (!current || current.busy || !current.placeholder) return;
         var width = current.host.clientWidth;
         if (width && (width < 300) !== current.compact) mount(current.host, current.buttons);
       });

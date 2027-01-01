@@ -69,8 +69,8 @@
 
   // ---------------- 登录 / 注册面板切换（easeOutQuart 由 CSS 提供） ----------------
 
-  function mountCaptcha(form) {
-    captcha.mount(form.querySelector(".auth-captcha"), [form === loginForm ? loginSubmit : registerSubmit, resendButton]);
+  function mountCaptcha() {
+    captcha.mount(document.getElementById("login-captcha"), [loginSubmit, registerSubmit, resendButton]);
   }
 
   function switchTab(mode, animate = true) {
@@ -84,11 +84,14 @@
     registerTab.setAttribute("aria-selected", String(!isLogin));
     loginTab.tabIndex = isLogin ? 0 : -1;
     registerTab.tabIndex = isLogin ? -1 : 0;
+    loginSubmit.hidden = !isLogin;
+    registerSubmit.hidden = isLogin;
+    show.inert = false;
+    hide.inert = true;
     resendBox.hidden = true;
     showMessage("");
 
     if (animate && show.classList.contains("is-active")) return;
-    mountCaptcha(show);
 
     if (!animate) {
       show.classList.add("is-active");
@@ -175,7 +178,7 @@
 
   function closeVerifyModal() {
     if (authCard) authCard.inert = false;
-    mountCaptcha(loginForm.classList.contains("is-active") ? loginForm : registerForm);
+    mountCaptcha();
     document.removeEventListener("keydown", onDialogKeydown, true);
     if (lastFocused instanceof HTMLElement && document.contains(lastFocused)) lastFocused.focus();
     else document.getElementById("login-email")?.focus();
@@ -308,6 +311,7 @@
     // 支持从个人中心菜单直接进入注册：login?mode=register
     const requestedTab = new URLSearchParams(location.search).get("mode");
     switchTab(requestedTab === "register" ? "register" : "login", false);
+    mountCaptcha();
   })();
   window.hsBoot?.waitFor(ready);
 })();

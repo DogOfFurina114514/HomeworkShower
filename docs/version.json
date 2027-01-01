@@ -1,10 +1,10 @@
 {
-  "webVersion": "54",
-  "webVersionCode": 54,
-  "assetVersion": "v130",
+  "webVersion": "55",
+  "webVersionCode": 55,
+  "assetVersion": "v131",
   "updatedAt": "2027-01-01",
   "entry": "index.html",
-  "webNote": "网页热更新 54：完整版和简版登录、注册、重发验证邮件及安全中心接入 Cloudflare Turnstile，验证令牌随 Supabase Auth 请求提交。资源 v130。",
+  "webNote": "网页热更新 55：登录与注册共用 Turnstile，验证框上下间距统一为 10px。加载时显示同尺寸灰色占位框，适配自定义光标，CSP 明确允许 Cloudflare 脚本和验证框。资源 v131。",
   "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
