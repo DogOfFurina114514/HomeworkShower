@@ -1,0 +1,82 @@
+/* 两边等宽，分割线跟着主轴切换方向，两端均留白。 */
+#license-footer {
+  container-type: inline-size;
+}
+
+.footer-layout {
+  display: flex;
+  align-items: center;
+  max-width: 880px;
+  margin: 0 auto;
+}
+
+.footer-info,
+.footer-support {
+  flex: 1 1 0%;
+  min-width: 0;
+  width: 100%;
+}
+
+.footer-divider {
+  align-self: stretch;
+  flex: 0 0 1px;
+  margin: 16px 24px;
+  background: currentColor;
+  opacity: 0.3;
+}
+
+@container (max-width: 700px) {
+  .footer-layout { flex-direction: column; }
+}
+
+/* 旧浏览器的简版没有容器查询。 */
+@supports not (container-type: inline-size) {
+  @media (max-width: 740px) {
+    .footer-layout { flex-direction: column; }
+  }
+}
+
+.footer-support {
+  display: grid;
+  justify-items: center;
+  gap: 20px;
+}
+
+.footer-support h2 {
+  margin: 0 0 4px;
+  font-size: 24px;
+  line-height: 1.35;
+  font-weight: 650;
+}
+
+.footer-support__github {
+  display: flex;
+  align-items: center;
+}
+
+.footer-support__github img + img {
+  margin-left: 12px;
+  /* 原图的方形 viewBox 上下有大块透明留白，只裁掉留白。 */
+  object-fit: cover;
+}
+
+.footer-support img {
+  display: block;
+}
+
+@media (prefers-color-scheme: dark) {
+  /* 底栏位于 m3e-theme 外部，简版也需要给深色版标志配上深色背景。 */
+  #license-footer {
+    color: #dce5e7;
+    background: #252b2c;
+    border-color: #3f484a;
+  }
+
+  #license-footer a { color: #83d2e3; }
+
+  .footer-info img[src*="agplv3.svg"],
+  .footer-support__github img,
+  .simple-license__links img[src*="github"] {
+    filter: invert(1);
+  }
+}

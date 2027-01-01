@@ -440,9 +440,43 @@
     });
   }
 
+  // 完整版、简版和站内切页共用同一份底栏，原有许可证和社交链接保持不变。
+  function addFooterSupport() {
+    var footer = document.getElementById("license-footer");
+    if (!footer || footer.querySelector(".footer-layout")) return;
+    var layout = document.createElement("div");
+    layout.className = "footer-layout";
+    var info = document.createElement("div");
+    info.className = "footer-info";
+    while (footer.firstChild) info.appendChild(footer.firstChild);
+    layout.appendChild(info);
+
+    var divider = document.createElement("div");
+    divider.className = "footer-divider";
+    divider.setAttribute("aria-hidden", "true");
+    layout.appendChild(divider);
+
+    var support = document.createElement("section");
+    support.className = "footer-support";
+    support.setAttribute("aria-labelledby", "footer-support-title");
+    support.innerHTML = '<h2 id="footer-support-title">技术支持</h2>' +
+      '<div class="footer-support__github">' +
+        '<img data-hs-src="assets/github.svg" width="38" height="38" alt="GitHub">' +
+        '<img data-hs-src="assets/githubpages.svg" width="144" height="38" alt="GitHub Pages">' +
+      '</div>' +
+      '<picture><source media="(prefers-color-scheme: dark)" srcset="' + base + 'assets/supabase-dark.svg' + version + '">' +
+        '<img data-hs-src="assets/supabase-light.svg" width="186" height="36" alt="Supabase"></picture>' +
+      '<picture><source media="(prefers-color-scheme: dark)" srcset="' + base + 'assets/cloudflare-dark.svg' + version + '">' +
+        '<img data-hs-src="assets/cloudflare-light.svg" width="190" height="28" alt="Cloudflare"></picture>';
+    layout.appendChild(support);
+    footer.appendChild(layout);
+    hydrateLocalImages(support);
+  }
+
   function loadPage() {
     hydrateLocalImages(document);
     var styles = [];
+    if (edition === "full" || edition === "simple") styles.push("assets/footer.css");
     var files = ["assets/content-scrollbar.js"];
     if (needsCaptcha(page)) files.push("assets/turnstile.js");
     var badge = page === "index" || (edition === "simple" && /^(auth|login|publish)$/.test(page));
@@ -472,7 +506,7 @@
         deferred.textContent = inline[i].textContent;
         document.body.appendChild(deferred);
       }
-      return limit(Promise.all(waiting), 50000);
+      return limit(Promise.all(waiting), 50000).then(addFooterSupport);
     });
   }
 
@@ -861,6 +895,7 @@
     boot.beginPage(routePage);
     var inlineScripts = collectInlineScripts(doc);
     replaceRouteDom(doc);
+    addFooterSupport();
     hydrateLocalImages(document);
     currentRoutePage = routePage;
     if (historyMode === "push") {
