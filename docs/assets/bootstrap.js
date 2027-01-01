@@ -460,14 +460,18 @@
     support.className = "footer-support";
     support.setAttribute("aria-labelledby", "footer-support-title");
     support.innerHTML = '<h2 id="footer-support-title">技术支持</h2>' +
-      '<div class="footer-support__github">' +
+      '<a class="footer-support__github" href="http://github.com/" target="_blank" rel="noopener noreferrer" aria-label="GitHub">' +
         '<img data-hs-src="assets/github.svg" width="38" height="38" alt="GitHub">' +
         '<img data-hs-src="assets/githubpages.svg" width="144" height="38" alt="GitHub Pages">' +
-      '</div>' +
-      '<picture><source media="(prefers-color-scheme: dark)" srcset="' + base + 'assets/supabase-dark.svg' + version + '">' +
-        '<img data-hs-src="assets/supabase-light.svg" width="186" height="36" alt="Supabase"></picture>' +
-      '<picture><source media="(prefers-color-scheme: dark)" srcset="' + base + 'assets/cloudflare-dark.svg' + version + '">' +
-        '<img data-hs-src="assets/cloudflare-light.svg" width="190" height="28" alt="Cloudflare"></picture>';
+      '</a>' +
+      '<a href="https://supabase.com/" target="_blank" rel="noopener noreferrer">' +
+        '<picture><source media="(prefers-color-scheme: dark)" srcset="' + base + 'assets/supabase-dark.svg' + version + '">' +
+          '<img data-hs-src="assets/supabase-light.svg" width="186" height="36" alt="Supabase"></picture>' +
+      '</a>' +
+      '<a href="https://www.cloudflare.com/" target="_blank" rel="noopener noreferrer">' +
+        '<picture><source media="(prefers-color-scheme: dark)" srcset="' + base + 'assets/cloudflare-dark.svg' + version + '">' +
+          '<img data-hs-src="assets/cloudflare-light.svg" width="190" height="28" alt="Cloudflare"></picture>' +
+      '</a>';
     layout.appendChild(support);
     footer.appendChild(layout);
     hydrateLocalImages(support);
