@@ -1786,9 +1786,12 @@
     }
 
     // ---------- 今日访问统计（人数去重 / 访问量不去重） ----------
-    // 访问统计显示在发布者个人中心底部：先把区块可见性定好，再异步上报并轮询刷新。
+    // 看板和时光机会在站内切页时反复挂载。仅首次打开或刷新时写入，历史恢复只读。
     renderVisitStats();
-    void hs.recordVisit(session).then(applyVisitStats).catch(() => {});
+    const navigation = window.performance?.getEntriesByType?.("navigation")[0];
+    if ((!pageScope || pageScope.initial) && navigation?.type !== "back_forward") {
+      void hs.recordVisit(session).then(applyVisitStats).catch(() => {});
+    }
     if (profile && hs.canEditToday(profile)) {
       void hs.getVisitStats().then(applyVisitStats).catch(() => {});
       pageInterval(() => {

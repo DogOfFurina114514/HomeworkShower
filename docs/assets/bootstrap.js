@@ -34,20 +34,21 @@
     },
     beginPage: function (pageName) {
       if (boot.page) boot.page.destroy();
-      boot.page = createPageScope(pageName);
+      boot.page = createPageScope(pageName, false);
       waiting = [];
       boot.active = true;
       return boot.page;
     }
   };
 
-  function createPageScope(pageName) {
+  function createPageScope(pageName, initial) {
     var controller = window.AbortController ? new AbortController() : null;
     var listeners = [];
     var disposers = [];
     var active = true;
     return {
       name: pageName,
+      initial: initial,
       active: true,
       on: function (target, type, handler, options) {
         var opts = options;
@@ -1057,7 +1058,7 @@
   }
 
   function start() {
-    if (!boot.page) boot.page = createPageScope(page);
+    if (!boot.page) boot.page = createPageScope(page, true);
     var splash = document.createElement("div");
     splash.id = "hs-splash";
     splash.hidden = false;
