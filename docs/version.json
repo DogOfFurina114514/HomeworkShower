@@ -1,10 +1,10 @@
 {
-  "webVersion": "51",
-  "webVersionCode": 51,
-  "assetVersion": "v127",
-  "updatedAt": "2026-12-31",
+  "webVersion": "52",
+  "webVersionCode": 52,
+  "assetVersion": "v128",
+  "updatedAt": "2027-01-01",
   "entry": "index.html",
-  "webNote": "网页热更新 51：① 新建作业时期限默认填入当天（完整版与简版同步）。② 修复缓存导致普通刷新仍显示旧页面的问题：页面导航与 HTML 路由改为网络优先，导航时强制检查资源清单，Service Worker 更新后自动重载已打开页面，离线时仍回退到已校验缓存。资源版本号 v127。",
+  "webNote": "网页热更新 52：新增 App 27.0.0 开屏 Splash（打开时「作业」居中、其余控件隐藏，停留 0.5 秒后非线性飞向左上角标题位，随后淡出露出页面其他部分）。配套资源版本 v128。",
   "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
@@ -19,10 +19,10 @@
     ""
   ],
   "apkUrlTemplate": "https://github.com/DogOfFurina114514/HomeworkShower/releases/download/{version}/HomeworkShower_{version}.apk",
-  "apkVersion": "26.1.3",
-  "apkVersionCode": 260103,
+  "apkVersion": "27.0.0",
+  "apkVersionCode": 270000,
   "apkMandatory": false,
-  "apkNotes": "26.1.3（可选更新）：安装包缩小至 1 MB 以内，不再内置网页。首次启动联网下载并校验完整版，之后复用本地资源。保留 M3 加载动画和波浪进度条。",
+  "apkNotes": "27.0.0：新增开屏 Splash —— 打开时「作业」二字居中显示、其余控件全部隐藏，停留 0.5 秒后以非线性动画平移到左上角标题位置，随即淡出并显示页面其他部分。保留 M3 加载动画与波浪进度条。",
   "manifestUrl": "https://homework.fucku.top/manifest.json",
   "fallback": {
     "supabaseUrl": "https://kmzcebxhewlihgqzfaqw.supabase.co",
