@@ -1,0 +1,217 @@
+/* 登录和注册的错误说明从输入框下沿展开，正常状态不占空间。 */
+.auth-field { min-width: 0; }
+
+.auth-field .auth-field-error,
+#login-form .field > .auth-field-error {
+  display: block;
+  margin: 0;
+  max-height: 0;
+  overflow: hidden;
+  color: var(--md-sys-color-error, #ba1a1a);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.auth-field-error > span {
+  display: block;
+  padding: 4px 12px 0;
+  opacity: 0;
+  transform: translateY(-100%);
+}
+
+.auth-field .auth-field-error.is-visible,
+#login-form .field > .auth-field-error.is-visible { max-height: 5em; }
+
+.auth-field-error.is-visible > span {
+  opacity: 1;
+  transform: none;
+}
+
+#login-form .field.has-error > input {
+  border-color: #ba1a1a;
+  outline-color: #ba1a1a;
+}
+
+#login-form .field.has-error > span { color: #ba1a1a; }
+
+@media (prefers-reduced-motion: no-preference) {
+  .auth-field-error { transition: max-height 240ms ease; }
+  .auth-field-error > span {
+    transition: transform 240ms cubic-bezier(0.2, 0, 0, 1), opacity 160ms ease;
+  }
+}
+
+/* 完整版与简版共用的验证控件。重试按钮仅在失败后插入。 */
+.auth-captcha {
+  min-width: 0;
+  min-height: 65px;
+  text-align: center;
+  font-size: 14px;
+}
+
+#hs-turnstile-slot { z-index: 1; }
+
+.captcha-retry-row {
+  height: 0;
+  overflow: hidden;
+  visibility: hidden;
+  transition: height 260ms cubic-bezier(0.2, 0, 0, 1), visibility 0s linear 260ms;
+}
+
+.captcha-retry-row.is-open {
+  height: 52px;
+  visibility: visible;
+  transition-delay: 0s;
+}
+
+.captcha-retry {
+  display: block;
+  margin: 8px auto 0;
+  min-height: 40px;
+  padding: 0 22px;
+  border: 1px solid currentColor;
+  border-radius: 24px;
+  color: var(--md-sys-color-primary, #006877);
+  background: transparent;
+  font: inherit;
+  cursor: pointer;
+  transform: translateY(-125%);
+  transition: transform 260ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.captcha-retry-row.is-open .captcha-retry { transform: none; }
+
+@media (prefers-reduced-motion: reduce) {
+  .captcha-retry-row, .captcha-retry { transition: none; }
+}
+
+/* 以顶栏下方的实际可用宽度判断，节日主题的两侧留白不计入。 */
+main.security {
+  container-type: inline-size;
+  max-width: 1362px;
+  margin: 0 auto;
+  padding: 24px 20px 72px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+
+#security-captcha,
+.security > .status {
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+  overflow-wrap: anywhere;
+}
+
+.security-cards {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+  width: 100%;
+  max-width: 390px;
+  margin: 0 auto;
+}
+
+.security-cards > .auth__card,
+.security-cards > .card {
+  width: 100%;
+  min-width: 0;
+  margin: 0;
+  align-content: start;
+  overflow-wrap: anywhere;
+}
+
+/* 3 × 312px + 2 × 16px。同行由 Grid 自动等高，单列行高各自随内容变化。 */
+@container (min-width: 968px) {
+  .security-cards {
+    max-width: none;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@supports not (container-type: inline-size) {
+  @media (min-width: 1008px) {
+    .security-cards {
+      max-width: none;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}
+
+/* 初次验证只保留顶栏，表单从布局与键盘焦点顺序中一起移除。 */
+.security-pending .security > :not(#security-captcha),
+.security-pending .lowbar,
+.security-pending .simple-footer-toggle,
+.security-pending #license-footer,
+.security-pending .frame-scrollbar,
+.security-pending .holiday-atmosphere {
+  display: none !important;
+}
+
+body.security-pending > m3e-theme,
+.security-pending #simple-frame {
+  display: flex;
+  flex-direction: column;
+  overflow-x: hidden;
+}
+
+body.security-pending main.security {
+  display: block;
+  width: 100%;
+  margin: auto;
+  padding-block: 16px !important;
+}
+
+.security-pending #security-captcha {
+  position: relative;
+  flex-shrink: 0;
+  margin: auto;
+  transform: scale(var(--captcha-scale, 1.25));
+}
+
+.security-revealed #security-captcha {
+  position: relative;
+  z-index: 1;
+}
+
+.security-revealed .security > .status {
+  animation: none;
+}
+
+.security-pending .captcha-retry-row {
+  position: absolute;
+  top: 100%;
+  width: 100%;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .security-revealed .security {
+    --dock-time: 600ms;
+    --dock-ease: cubic-bezier(0.2, 0, 0, 1);
+    --card-interval: 200ms;
+  }
+
+  .security-revealed #security-captcha {
+    animation: security-dock var(--dock-time) var(--dock-ease);
+  }
+
+  /* 归位后才开始第一张，横排和纵排均按文档顺序错开。 */
+  .security-revealed .security-cards > * {
+    animation: security-enter 480ms var(--dock-ease) backwards;
+    animation-delay: calc(var(--dock-time) + var(--card-index, 0) * var(--card-interval));
+  }
+
+  .security-revealed .security-cards > :nth-child(2) { --card-index: 1; }
+  .security-revealed .security-cards > :nth-child(3) { --card-index: 2; }
+}
+
+@keyframes security-dock {
+  from { transform: translateY(var(--captcha-offset)) scale(var(--captcha-scale)); }
+  to { transform: none; }
+}
+
+@keyframes security-enter {
+  from { opacity: 0; transform: translateY(16px); visibility: hidden; }
+  to { opacity: 1; transform: none; visibility: visible; }
+}

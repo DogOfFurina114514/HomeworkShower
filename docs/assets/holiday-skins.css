@@ -595,16 +595,7 @@
 }
 
 [data-holiday-page] .auth { max-inline-size: var(--festival-auth-width, none); margin-inline: auto; }
-[data-holiday-page] .security { max-inline-size: var(--festival-security-width, 430px); }
 [data-holiday-page] .publish { max-inline-size: var(--festival-publish-width, 900px); }
-
-@media (min-width: 880px) {
-  [data-holiday-page] .security {
-    grid-template-columns: var(--festival-security-columns, minmax(0, 1fr));
-    align-items: start;
-  }
-  [data-holiday-page] .security > :is(.status, section:last-child) { grid-column: 1 / -1; }
-}
 
 .festival-stage [data-holiday-area] {
   font-size: 14px;

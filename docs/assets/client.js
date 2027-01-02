@@ -114,7 +114,7 @@
     // 已注销：不再允许使用，送到注销说明页
     if (profile.deletedAt) {
       // 兼容 /deleted 与 /deleted.html，避免在无后缀地址上反复重定向
-      if (!/\/deleted(?:\.html)?$/.test(location.pathname)) location.replace("deleted.html");
+      if (!/\/deleted(?:\.html)?$/.test(location.pathname)) navigate("deleted.html", { replace: true });
       return null;
     }
 
@@ -150,7 +150,7 @@
   function bannedRedirect() {
     // 兼容 /ban 与 /ban.html（网页端已不带后缀）
     if (/\/ban(?:\.html)?$/.test(location.pathname)) return;
-    location.replace(pageUrl("ban"));
+    navigate(pageUrl("ban"), { replace: true });
   }
 
   async function signOut() {
@@ -659,6 +659,7 @@
      * 收起之后才轮到框架滚动 —— 所以这里不再附加"框架必须已滚到顶"之类的条件。
      */
     const handleWheel = (delta, src) => {
+      if (document.body.classList.contains("security-pending")) return false;
       if (animating) return true;
       const down = delta > 0;
 

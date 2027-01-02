@@ -76,6 +76,7 @@
       error ? hs.describeAuthError(error, "发送验证邮件") : `验证邮件已发送到 ${email}，请点开邮件里的链接（同时也会让你重新登录一次）。`,
       Boolean(error),
     );
+    return error;
   }
 
   /** 第 2 步：旧邮箱验证通过后，再验证新邮箱 */
@@ -124,7 +125,10 @@
       redirectTo: new URL("security.html", location.href).href,
       captchaToken,
     });
-    if (error) return show(passwordMessage, hs.describeAuthError(error, "发送验证码"));
+    if (error) {
+      show(passwordMessage, hs.describeAuthError(error, "发送验证码"));
+      return error;
+    }
 
     if (passwordStepCode) passwordStepCode.hidden = false;
     show(passwordMessage, `验证码已发送到 ${profile?.email || "你的邮箱"}，请填入下面的输入框。`, false);
@@ -137,7 +141,8 @@
     show(passwordMessage, "正在校验…", false);
     const { error } = await client.auth.verifyOtp({ email: profile?.email || "", token, type: "recovery", options: { captchaToken } });
     if (error) {
-      return show(passwordMessage, hs.describeAuthError(error, "校验验证码"));
+      show(passwordMessage, hs.describeAuthError(error, "校验验证码"));
+      return error;
     }
     const { error: updateError } = await client.auth.updateUser({ password: pendingPassword });
     if (updateError) return show(passwordMessage, hs.describeAuthError(updateError, "设置新密码"));
@@ -180,6 +185,7 @@
       error ? hs.describeAuthError(error, "发送验证邮件") : `验证邮件已发送到 ${email}：请把邮件里的数字验证码填到下面。`,
       Boolean(error),
     );
+    return error;
   }
 
   /** 第 2 步：校验验证码（reauthentication 的 nonce），通过后才进入短语确认 */
@@ -188,7 +194,10 @@
     if (!/^\d{6,8}$/.test(token)) return show(deletionMessage, "请输入邮件里的数字验证码。");
     show(deletionMessage, "正在校验…", false);
     const { error } = await client.auth.verifyOtp({ email: profile?.email || "", token, type: "recovery", options: { captchaToken } });
-    if (error) return show(deletionMessage, hs.describeAuthError(error, "校验验证码"));
+    if (error) {
+      show(deletionMessage, hs.describeAuthError(error, "校验验证码"));
+      return error;
+    }
     if (deletionStepCode) deletionStepCode.hidden = true;
     if (deletionStepConfirm) deletionStepConfirm.hidden = false;
     show(deletionMessage, "邮箱已验证，请按下面的提示输入确认短语。", false);

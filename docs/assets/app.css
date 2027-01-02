@@ -1232,7 +1232,7 @@ html body button {
 
 .auth__pane {
   display: grid;
-  gap: 16px;
+  gap: 10px;
   /* 给浮动标签留空间，避免被内容区裁掉 */
   padding-block-start: 12px;
   transition:
@@ -1261,22 +1261,6 @@ html body button {
 
 .auth__submit {
   margin-top: -8px; /* 卡片行距 18px，验证框距上方输入框 10px。 */
-}
-
-.auth-captcha {
-  min-width: 0;
-  min-height: 65px;
-  text-align: center;
-  font-size: 14px;
-}
-
-.auth-captcha button {
-  color: inherit;
-  border: 0;
-  background: transparent;
-  text-decoration: underline;
-  cursor: pointer;
-  min-height: 44px;
 }
 
 /* Turnstile 的自适应模式至少需要 300px。 */
@@ -1626,23 +1610,6 @@ m3e-form-field {
 
 m3e-form-field input,
 m3e-form-field textarea {
-  width: 100%;
-}
-
-/* ---------- 安全中心：居中的窄栏布局（此前误用了发布页的 900px 布局） ---------- */
-.security {
-  max-width: 430px;
-  margin: 0 auto;
-  padding: 24px 20px 72px;
-  display: grid;
-  gap: 16px;
-}
-
-.security > .status {
-  margin: 0;
-}
-
-.security .auth__card {
   width: 100%;
 }
 

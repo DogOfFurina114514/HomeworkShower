@@ -92,7 +92,7 @@
           ? "发送太频繁了，请等一分钟再试。"
           : `发送失败：${error.message}`,
       );
-      return;
+      return error;
     }
     showMessage("验证邮件已重新发送，请查收（也看看垃圾箱）。", false);
   }, () => showMessage("发送失败，请检查网络后重试。")));

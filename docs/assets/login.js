@@ -130,8 +130,9 @@
 
   /** 表单里回车即提交（m3e-button 是自定义元素，不是原生 submit 按钮） */
   function bindSubmit(form, button, handler) {
+    const validate = hsAuthFields(form.email, form.password, form.confirm);
     function submit() {
-      if (!form.classList.contains("is-active") || button.hasAttribute("disabled") || !form.reportValidity()) return;
+      if (!form.classList.contains("is-active") || button.hasAttribute("disabled") || !validate(true)) return;
       captcha.run(handler, () => showMessage("提交失败，请检查网络后重试。"));
     }
     button.addEventListener("click", submit);
@@ -199,7 +200,7 @@
 
     if (error) {
       showVerifyMessage(hs.describeAuthError(error, "发送验证邮件"));
-      return;
+      return error;
     }
     showVerifyMessage("验证邮件已重新发送，请查收（也看看垃圾箱）。", false);
     verifyClose.focus();
@@ -221,7 +222,7 @@
       }
       const text = String(error.message || "").toLowerCase();
       showMessage(text.includes("invalid login credentials") ? "邮箱或密码不正确；如果刚注册，请先完成邮箱验证。" : `登录失败：${error.message}`);
-      return;
+      return error;
     }
     hs.navigate(nextUrl, { replace: true });
   }
@@ -229,16 +230,6 @@
   async function doRegister(captchaToken) {
     const email = registerForm.email.value.trim();
     const password = registerForm.password.value;
-    const confirm = registerForm.confirm.value;
-
-    if (password.length < 8) {
-      showMessage("密码至少 8 位。");
-      return;
-    }
-    if (password !== confirm) {
-      showMessage("两次输入的密码不一致。");
-      return;
-    }
 
     showMessage("正在提交注册…", false);
     const { data, error } = await client.auth.signUp({ email, password, options: { emailRedirectTo: VERIFY_REDIRECT, captchaToken } });
@@ -249,7 +240,7 @@
           ? "这个邮箱已经注册过了，直接登录即可；没收到验证邮件的话可以在下面重发。"
           : `注册失败：${error.message}`,
       );
-      return;
+      return error;
     }
 
     if (data.session) {
@@ -265,15 +256,13 @@
   bindSubmit(loginForm, loginSubmit, doLogin);
   bindSubmit(registerForm, registerSubmit, doRegister);
 
-  resendButton.addEventListener("click", () => captcha.run(async (captchaToken) => {
+  const validateResend = hsAuthFields(resendEmail);
+  resendButton.addEventListener("click", () => validateResend(true) && captcha.run(async (captchaToken) => {
     const email = resendEmail.value.trim();
-    if (!email) {
-      showMessage("请先填写邮箱。");
-      return;
-    }
     showMessage("正在重发…", false);
     const { error } = await client.auth.resend({ type: "signup", email, options: { emailRedirectTo: VERIFY_REDIRECT, captchaToken } });
     showMessage(error ? hs.describeAuthError(error, "重发验证邮件") : "验证邮件已重新发送，请稍等一两分钟查收（也看看垃圾箱）。", Boolean(error));
+    return error;
   }, () => showMessage("重发失败，请检查网络后重试。")));
 
   // ---------------- 返回 ----------------

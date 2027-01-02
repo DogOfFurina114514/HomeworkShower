@@ -13,7 +13,7 @@
   }
 
   var waiting = [];
-  var router = null;
+  var CONTINUE_LOAD_KEY = "hs-continue-load";
   var FIRST_LOAD_KEY = "hs-first-load-state";
   var boot = window.hsBoot = {
     active: true,
@@ -25,13 +25,7 @@
       pending.catch(function () {}); // The pipeline joins these after script evaluation.
       waiting.push(pending);
     },
-    navigate: function (url, options) {
-      if (router) return router.navigate(url, options);
-      var target = new URL(String(url), location.href);
-      if (options && options.replace) location.replace(target.href);
-      else location.assign(target.href);
-      return Promise.resolve(false);
-    },
+    navigate: navigateRoute,
     beginPage: function (pageName) {
       if (boot.page) boot.page.destroy();
       boot.page = createPageScope(pageName, false);
@@ -427,9 +421,21 @@
     if (pending.length) return limit(Promise.all(pending), 400).catch(function () {});
   }
 
+  // 简版和静态页需要跨文档跳转。只让同标签页的下一次目标导航跳过标题动画。
+  function continueLoad() {
+    try {
+      var saved = sessionStorage.getItem(CONTINUE_LOAD_KEY);
+      if (!saved) return false;
+      sessionStorage.removeItem(CONTINUE_LOAD_KEY);
+      var next = JSON.parse(saved);
+      var navigation = window.performance && performance.getEntriesByType && performance.getEntriesByType("navigation")[0];
+      return (!navigation || navigation.type === "navigate") && next.path === location.pathname && next.until > Date.now();
+    } catch (error) { return false; }
+  }
+
   /* 浏览器开场与资源加载并行。App 在原生检查更新前已经播过开场。 */
   function playSplashIntro(splash) {
-    if (inApp || prefersReducedMotion()) return Promise.resolve();
+    if (continueLoad() || inApp || prefersReducedMotion()) return Promise.resolve();
     splash.classList.add("is-intro");
     return new Promise(function (resolve) {
       window.setTimeout(resolve, 500);
@@ -482,7 +488,11 @@
     var styles = [];
     if (edition === "full" || edition === "simple") styles.push("assets/footer.css");
     var files = ["assets/content-scrollbar.js"];
-    if (needsCaptcha(page)) files.push("assets/turnstile.js");
+    if (needsCaptcha(page)) {
+      styles.push("assets/turnstile.css");
+      files.push("assets/turnstile.js");
+    }
+    if (page === "login") files.push("assets/auth-fields.js");
     var badge = page === "index" || (edition === "simple" && /^(auth|login|publish)$/.test(page));
     if (edition === "full") {
       styles.push("assets/app.css");
@@ -620,6 +630,7 @@
 
   function ensureRouteStyles(routePage) {
     var files = [];
+    if (needsCaptcha(routePage)) files.push("assets/turnstile.css");
     if (routePage === "index" || routePage === "timemachine" || routePage === "holidays") {
       files.push("assets/holidays.css");
     }
@@ -883,6 +894,7 @@
 
   function loadRouteScripts(routePage) {
     var files = ROUTE_SCRIPTS[routePage] || [];
+    if (routePage === "login" && !window.hsAuthFields) files = ["assets/auth-fields.js"].concat(files);
     if (needsCaptcha(routePage)) files = ["assets/turnstile.js"].concat(files);
     var chain = Promise.resolve();
     for (var index = 0; index < files.length; index++) {
@@ -965,6 +977,8 @@
       return setLoadingSuccess(transitionEl, "\u52a0\u8f7d\u5b8c\u6210");
     }).then(function () {
       return transitionOut();
+    }).then(function () {
+      document.dispatchEvent(new Event("hs-page-shown"));
     }).catch(function (error) {
       if (window.console) console.error("[HomeworkShower] navigation failed", error);
       boot.active = false;
@@ -982,18 +996,20 @@
     } catch (error) {
       return Promise.resolve(false);
     }
-    if (url.origin !== location.origin) {
-      if (options.replace) location.replace(url.href);
-      else location.assign(url.href);
-      return Promise.resolve(false);
-    }
-    var routePage = routePageForUrl(url);
+    var routePage = SPA_PAGES[page] && routePageForUrl(url);
     if (!routePage) {
+      if (boot.active && url.origin === location.origin) {
+        try {
+          sessionStorage.setItem(CONTINUE_LOAD_KEY, JSON.stringify({ path: url.pathname, until: Date.now() + 30000 }));
+        } catch (error) { /* 禁用存储时仍正常导航。 */ }
+      }
       if (options.replace) location.replace(url.href);
       else location.assign(url.href);
       return Promise.resolve(false);
     }
-    if (activeNavigation) {
+    // 首屏鉴权和站内切页的重定向共用队列，在现有遮罩下挂载最终页面。
+    if (activeNavigation || root.classList.contains("hs-booting")) {
+      if (url.href === location.href && currentRoutePage === routePage) return Promise.resolve(true);
       queuedNavigation = { url: url, options: options };
       return Promise.resolve(false);
     }
@@ -1093,7 +1109,6 @@
     } catch (error) {
       /* 某些内嵌 WebView 禁止改 history.state，不影响站内导航 */
     }
-    router = { navigate: navigateRoute, page: page };
   }
 
   function start() {
@@ -1136,13 +1151,13 @@
         if (ink) splash.style.setProperty("--hs-splash-accent", ink);
       });
       return Promise.all([theme, showMaterialLoader(splash, indicator)]);
-    }).then(loadPage).then(imagesAndFonts).then(afterPaint).then(function () {
+    }).then(loadPage).then(setupRouter).then(drainQueuedNavigation).then(imagesAndFonts).then(afterPaint).then(function () {
       return settleSplash(splash);
     });
 
-    Promise.all([intro, ready]).then(function () {
+    Promise.all([intro, ready]).then(drainQueuedNavigation).then(function () {
       return setLoadingSuccess(splash);
-    }).then(function () {
+    }).then(drainQueuedNavigation).then(function () {
       if (staticCacheSw()) writeFirstLoadState("ok");
       boot.active = false;
       root.classList.add("hs-splash-exiting");
@@ -1152,8 +1167,8 @@
       waitForTransition(splash, prefersReducedMotion() ? 0 : TRANSITION_MS).then(function () {
         if (splash.parentNode) splash.parentNode.removeChild(splash);
         root.classList.remove("hs-splash-exiting");
+        document.dispatchEvent(new Event("hs-page-shown"));
       });
-      setupRouter();
       if (boot.warm) boot.warm();
     }).catch(function (error) {
       if (window.console) console.error("[HomeworkShower]", error);

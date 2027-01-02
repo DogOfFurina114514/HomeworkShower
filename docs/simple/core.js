@@ -89,6 +89,11 @@
     return query ? clean + "?" + query : clean;
   }
 
+  function redirectPage(url) {
+    if (window.hsBoot) window.hsBoot.navigate(url, { replace: true });
+    else location.replace(url);
+  }
+
   /* ---------------------------------------------------------- 登录态 */
 
   var profile = null;
@@ -182,7 +187,10 @@
       if (!response.ok) {
         var error = new Error(readError(text, response.status));
         error.status = response.status;
-        try { error.code = JSON.parse(text).code; } catch (ignored) {}
+        try {
+          var details = JSON.parse(text);
+          error.code = details.error_code || details.code;
+        } catch (ignored) {}
         throw error;
       }
       return text ? JSON.parse(text) : null;
@@ -276,9 +284,6 @@
     ".pill.primary{background:#006877;color:#fff}",
     ".pill.text{background:transparent;color:#006877;padding:8px 12px}",
     ".pill:active{filter:brightness(.94)}",
-    ".auth-captcha{min-height:65px;text-align:center;font-size:14px}",
-    ".auth-captcha button{color:inherit;background:none;border:0;text-decoration:underline;cursor:pointer;min-height:44px}",
-    "#security-captcha{width:calc(100% - 32px);max-width:410px;margin:20px auto 0}",
     "button:disabled{opacity:.5;cursor:default}",
     ".datewrap{display:inline-flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:1px solid #6f797b;border-radius:20px;background:#eff4f6}",
     ".datewrap span{font-size:13px;color:#3f484a;white-space:nowrap}",
@@ -342,7 +347,7 @@
       ".actions-block{display:flex;margin-top:12px}",
       ".actions-block .pill{flex:1;justify-content:center}",
     ".field{display:block;margin:0 0 14px}",
-    "#login-captcha{margin-top:-4px}",
+    "#login-form .field{margin-bottom:10px}",
     "#login-captcha + .actions-block{margin-top:10px}",
     ".field>span{display:block;margin-bottom:6px;font-size:13px;color:#3f484a}",
     ".field input,.field textarea{width:100%;min-height:44px;padding:10px 14px;border:1px solid #6f797b;border-radius:10px;background:#eff4f6;color:#171d1e;font:inherit;font-size:16px}",
@@ -489,7 +494,7 @@
       if (moveFocus) (open ? footer.querySelector("a") : toggle).focus();
     }
     function scrollGesture(delta, target) {
-      if (!delta || document.documentElement.classList.contains("simple-modal-open")) return false;
+      if (!delta || body.classList.contains("security-pending") || document.documentElement.classList.contains("simple-modal-open")) return false;
       if (open) {
         if (target === footer && footer.scrollHeight > footer.clientHeight + 1) {
           if (delta > 0) return footer.scrollTop + footer.clientHeight >= footer.scrollHeight - 1;
@@ -1612,7 +1617,7 @@
 
     window.setInterval(function () {
       refreshProfile().then(function () {
-        if (profile && profile.banned) return void location.replace("../ban");
+        if (profile && profile.banned) return redirectPage("../ban");
         var next = canEdit();
         if (next !== manage) {
           manage = next;
@@ -1629,7 +1634,7 @@
 
   function pageTimemachine() {
     topbar({ title: (config.siteName || "作业") + " · 时光机", datePicker: true, back: "./", hideStatus: true });
-    if (!session()) return void location.replace(pageUrl("login?next=timemachine"));
+    if (!session()) return redirectPage(pageUrl("login?next=timemachine"));
 
     boardHistory = true;
     var picker = $("date-picker");
@@ -1679,7 +1684,7 @@
     card.innerHTML = "<h2>登录 / 注册</h2>" +
       '<div class="tabs"><button class="pill primary" id="tab-login">登录</button>' +
       '<button class="pill" id="tab-register">注册</button></div>' +
-      '<p class="status" id="status" role="status" hidden></p><form id="login-form">' +
+      '<p class="status" id="status" role="status" hidden></p><form id="login-form" novalidate>' +
       '<label class="field"><span>邮箱</span><input id="email" type="email" autocomplete="email" required /></label>' +
       '<label class="field"><span>密码</span><input id="password" type="password" autocomplete="current-password" required /></label>' +
       '<label class="field" id="confirm-row" hidden><span>确认密码</span><input id="confirm" type="password" autocomplete="new-password" /></label>' +
@@ -1688,15 +1693,17 @@
       '<button type="button" class="pill text" id="resend-signup" hidden>重发验证邮件</button>';
     document.body.appendChild(card);
 
-    if (session()) return void location.replace(destination);
+    if (session()) return redirectPage(destination);
 
     var captcha = window.hsTurnstile();
+    var validate = window.hsAuthFields($("email"), $("password"), $("confirm"));
     captcha.mount($("login-captcha"), [$("submit"), $("resend-signup")]);
     function setMode(next) {
       if (mode === next) return;
       mode = next;
       var registering = next === "register";
       $("confirm-row").hidden = !registering;
+      validate(false);
       $("password").setAttribute("autocomplete", registering ? "new-password" : "current-password");
       $("submit").textContent = registering ? "注册并发送验证邮件" : "登录";
       $("tab-login").className = "pill" + (registering ? "" : " primary");
@@ -1706,14 +1713,10 @@
     $("tab-register").onclick = function () { setMode("register"); };
     $("login-form").onsubmit = function (event) {
       event.preventDefault();
-      if ($("submit").disabled) return;
+      if ($("submit").disabled || !validate(true)) return;
       var email = $("email").value.trim();
       var password = $("password").value;
       var registering = mode === "register";
-      if (registering) {
-        if (password.length < 8) return void message("密码至少 8 位", true);
-        if (password !== $("confirm").value) return void message("两次输入的密码不一致", true);
-      }
       message(registering ? "正在提交…" : "正在登录…");
       $("status").hidden = false;
       captcha.run(function (captchaToken) {
@@ -1739,7 +1742,7 @@
       });
     };
     $("resend-signup").onclick = function () {
-      if (!$("email").checkValidity()) return message("请输入正确的邮箱地址。", true);
+      if (!validate.email(true)) return $("email").focus();
       captcha.run(function (captchaToken) {
         return resendSignup($("email").value.trim(), captchaToken).then(function () { message("验证邮件已重发，请查收。"); });
       }, function (error) { message("发送失败：" + error.message, true); });
@@ -1761,8 +1764,8 @@
     document.body.appendChild(card);
     $("date").value = todayString();
 
-    if (!session()) return void location.replace(pageUrl("login?next=publish"));
-    if (!isPublisher()) return void location.replace("../404");
+    if (!session()) return redirectPage(pageUrl("login?next=publish"));
+    if (!isPublisher()) return redirectPage("../404");
     message("同一天重复发布会覆盖当天记录。");
     $("form").hidden = false;
 
@@ -1908,12 +1911,18 @@
   function pageSecurity() {
     topbar({ title: "安全中心", hideStatus: true, hideAccount: true, backLink: "./", backLabel: "返回看板" });
     var current = session();
-    if (!current) return void location.replace(pageUrl("login"));
+    if (!current) return redirectPage(pageUrl("login"));
 
+    var main = document.createElement("main");
+    main.className = "security";
+    document.body.appendChild(main);
     var verification = document.createElement("div");
     verification.id = "security-captcha";
     verification.className = "auth-captcha";
-    document.body.appendChild(verification);
+    main.appendChild(verification);
+    var cards = document.createElement("div");
+    cards.className = "security-cards";
+    main.appendChild(cards);
 
     var emailCard = document.createElement("div");
     emailCard.className = "card";
@@ -1926,7 +1935,7 @@
       '<div class="dialogactions"><button class="pill primary" id="do-email">发送验证邮件到新邮箱</button>' +
       '<button class="pill text" id="resend-email" hidden>重发验证邮件</button></div></div>' +
       '<div class="dialogactions"><button class="pill text" id="appeal">旧邮箱不可用，去申诉</button></div>';
-    document.body.appendChild(emailCard);
+    cards.appendChild(emailCard);
 
     var passwordCard = document.createElement("div");
     passwordCard.className = "card";
@@ -1936,7 +1945,7 @@
       '<label class="field"><span>确认新密码</span><input id="confirm-password" type="password" autocomplete="new-password" /></label>' +
       '<div class="dialogactions"><button class="pill primary" id="do-password">向当前邮箱发送验证码</button></div>' +
       codeStep("password", "验证并设置新密码");
-    document.body.appendChild(passwordCard);
+    cards.appendChild(passwordCard);
 
     var PHRASE = "我确认注销账号，并允许服务器将我的账号数据继续存放60天";
     var block = document.createElement("div");
@@ -1951,7 +1960,7 @@
       '<label class="field"><span>在此输入上面那句话</span><input id="deletion-input" /></label>' +
       '<div class="dialogactions"><button class="pill text" id="undo-deletion">取消</button>' +
       '<button class="pill primary" id="do-deletion">确认注销</button></div></div>';
-    document.body.appendChild(block);
+    cards.appendChild(block);
 
     var captcha = window.hsTurnstile();
     captcha.mount(verification, ["verify-old-email", "email-code-submit", "do-email", "resend-email",
@@ -2156,7 +2165,7 @@
   function pageHolidays() {
     topbar({ title: "节日管理", hideStatus: true, hideAccount: true, backLink: "./", backLabel: "返回看板" });
     var management = window.hsHolidayManagement;
-    if (!session()) return void location.replace(pageUrl("login"));
+    if (!session()) return redirectPage(pageUrl("login"));
     if (!profile) return management.status("暂时无法确认你的身份。", true, function () { location.reload(); });
     if (!isPublisher()) return management.status("只有发布者可以管理节日。", true);
     return management.mount(function () {
@@ -2182,11 +2191,11 @@
     var redirect = page === "auth" || page === "security" ? acceptEmailSession() : Promise.resolve(false);
     return redirect.then(function (verified) { return refreshProfile().then(function () { return verified; }); }).then(function (verified) {
       if (profile && profile.banned && page !== "auth") {
-        location.replace("../ban");
+        redirectPage("../ban");
         return;
       }
       if (profile && profile.deleted_at && page !== "auth") {
-        location.replace("../deleted");
+        redirectPage("../deleted");
         return;
       }
       if (profile && profile.deletion_requested_at && page !== "auth") {
