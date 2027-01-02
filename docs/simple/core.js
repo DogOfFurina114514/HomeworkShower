@@ -392,8 +392,8 @@
 
   /* ---------------------------------------------------------- 通用组件 */
 
-  var editionBadge = '<span class="edition-badge">简版</span>';
-  var retryFullButton = '<button type="button" class="pill text outlined" id="retry-full">重试完整版</button>';
+  var editionControls = '<span class="edition-controls"><span class="edition-badge">简版</span>' +
+    '<button type="button" class="pill text outlined" id="retry-full">重试完整版</button></span>';
 
   function retryFull() {
     // 点击时读取地址，保留时光机刚选择的日期等查询参数。
@@ -405,8 +405,8 @@
     options = options || {};
     var current = session();
     var html = '<header class="topbar' + (options.hideStatus ? '' : ' status-topbar') +
-      (options.datePicker ? ' topbar--history' : '') + '"><h1 class="topbar__title">' +
-      escapeHtml(options.title || config.siteName || "作业") + editionBadge + '</h1>';
+      (options.datePicker ? ' topbar--history' : '') + '"><div class="topbar__title edition-title"><h1>' +
+      escapeHtml(options.title || config.siteName || "作业") + '</h1>' + editionControls + '</div>';
     // 与完整版一样，仅首页显示网站状态。
     if (!options.hideStatus) {
       html += '<a class="pill" data-status-control href="' + STATUS_PAGE_URL + '" target="_blank" rel="noopener">' +
@@ -416,7 +416,7 @@
       html += '<div class="topbar-date"><label class="datewrap">' + icon("calendar", 18) + "<span>发布日期</span>" +
         '<input type="date" id="date-picker" /></label></div>';
     }
-    html += '<div class="controls" data-status-actions>' + retryFullButton;
+    html += '<div class="controls" data-status-actions>';
     if (options.back) {
       html += '<a class="pill text" href="' + options.back + '">' + icon("back", 18) + "回到今天</a>";
     }
@@ -1632,8 +1632,8 @@
     });
     var mode;
     var card = authCard();
-    card.innerHTML = '<div class="auth-back"><a class="pill text" href="./">' + icon("back", 18) + '返回</a>' + retryFullButton + '</div>' +
-      '<h1>作业' + editionBadge + '</h1><p class="hint">登录后即可查看每天的作业。账号使用邮箱注册，注册后需要点开验证邮件完成验证。</p>' +
+    card.innerHTML = '<div class="auth-back"><a class="pill text" href="./">' + icon("back", 18) + '返回</a></div>' +
+      '<div class="edition-title"><h1>作业</h1>' + editionControls + '</div><p class="hint">登录后即可查看每天的作业。账号使用邮箱注册，注册后需要点开验证邮件完成验证。</p>' +
       '<div class="tabs" role="tablist" aria-label="登录或注册"><button role="tab" id="tab-login">登录</button>' +
       '<button role="tab" id="tab-register">注册</button></div>' +
       '<p class="status" id="status" role="status" hidden></p><form id="login-form" novalidate>' +
@@ -2154,11 +2154,11 @@
   function pageAuth(verified) {
     var params = new URLSearchParams(location.hash.slice(1));
     var card = authCard();
-    card.innerHTML = '<h2><span id="title">邮箱验证</span>' + editionBadge + '</h2><p class="status" id="status">正在读取验证结果…</p>' +
+    card.innerHTML = '<div class="edition-title"><h2 id="title">邮箱验证</h2>' + editionControls + '</div><p class="status" id="status">正在读取验证结果…</p>' +
       '<div id="resend-auth-box" hidden><label class="field"><span>注册邮箱</span><input id="resend-auth-email" type="email" required /></label>' +
       '<div class="auth-captcha" id="auth-captcha"></div>' +
       '<button type="button" class="pill text" id="resend-auth-button" disabled>重发验证邮件</button></div>' +
-      '<div class="dialogactions">' + retryFullButton + '<a class="pill primary" id="auth-continue" href="login">返回登录</a></div>';
+      '<div class="dialogactions"><a class="pill primary" id="auth-continue" href="login">返回登录</a></div>';
 
     var captcha = window.hsTurnstile();
     if (verified) {

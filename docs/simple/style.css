@@ -6,7 +6,8 @@ body { margin:0; background:var(--md-sys-color-background); color:var(--md-sys-c
 .ic { display:inline-block; vertical-align:middle; flex:0 0 auto }
 #topbar-host { position: -webkit-sticky; position: sticky; top: 0; z-index: 20; }
 .topbar { display:flex; flex-wrap:wrap; align-items:center; gap:12px; padding:12px 20px; background:var(--md-sys-color-background); border-bottom:1px solid var(--md-sys-color-outline-variant) }
-.topbar h1 { flex:1 1 auto; margin:0; font-size:22px; font-weight:500 }
+.topbar .edition-title { flex:1 1 auto }
+.topbar h1 { margin:0; font-size:22px; font-weight:500 }
 .controls { display:flex; align-items:center; flex-wrap:wrap; row-gap:8px }
 .controls > * + * { margin-left:8px }
 .pill .ic { margin-right:6px }
@@ -183,12 +184,18 @@ body.simple-footer-drawer { height:100vh; height:100dvh; overflow:hidden }
 .anndateslot.noanim { transition:none }
 
 /* 顶栏与个人中心 */
+.edition-title { display:flex; flex-wrap:wrap; align-items:center }
+.edition-controls { display:inline-flex; align-items:center; margin-left:10px; white-space:nowrap }
 .edition-badge {
-  display:inline-block; margin-left:10px; padding:1px 8px; vertical-align:middle;
+  padding:1px 8px;
   border:1px solid var(--md-sys-color-outline-variant); border-radius:20px;
   color:var(--md-sys-color-on-surface-variant); font-size:12px; font-weight:500; white-space:nowrap;
 }
-#retry-full { white-space:nowrap }
+#retry-full { margin-left:8px }
+@media (max-width:430px) {
+  .holiday-simple .topbar.status-topbar { display:flex; justify-content:space-between }
+  .status-topbar .edition-title { flex-basis:100% }
+}
 .pill.outlined { border:1px solid var(--md-sys-color-outline) }
 .pill, .fabmenu button { transition:filter .16s, background-color .2s, color .2s }
 .pill:hover:not(:disabled) { filter:brightness(.94) }
@@ -230,7 +237,9 @@ button.image-fallback { cursor:pointer }
 .auth { min-height:100%; display:flex; padding:24px }
 .auth .card { width:100%; max-width:430px; min-width:0; margin:auto; padding:30px 28px }
 .auth-back { display:flex; align-items:center; justify-content:space-between; margin:-14px 0 10px -12px }
-.auth h1 { margin:0 0 12px; font-size:24px; font-weight:500 }
+.auth .edition-title { margin-bottom:12px }
+.auth .edition-title h2 { margin:0 }
+.auth h1 { margin:0; font-size:24px; font-weight:500 }
 .hint { margin:0 0 18px; color:var(--md-sys-color-on-surface-variant); font-size:14px; line-height:1.7 }
 .tabs { display:grid; grid-template-columns:1fr 1fr; grid-gap:8px; margin:0 0 18px }
 #login-form .field { position:relative }
