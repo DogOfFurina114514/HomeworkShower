@@ -299,7 +299,7 @@
 [data-holiday-theme="winter-solstice"] { --holiday-pattern: url("holiday-patterns.svg#winter-solstice"); }
 
 @media (prefers-color-scheme: dark) {
-  [data-holiday-theme] body:not(.holiday-simple) {
+  [data-holiday-theme] body {
     --holiday-accent: var(--holiday-night);
     --holiday-band-color: var(--holiday-band-dark, var(--holiday-band));
     --holiday-band-copy: #fffdf7;

@@ -118,15 +118,17 @@ async function pool(files, run) {
   }));
 }
 
-function warmRelease(release) {
+function warmRelease(release, simple) {
   if (!release) return Promise.resolve();
-  if (warmJobs.has(release.tag)) return warmJobs.get(release.tag);
-  const files = [...release.paths.values()].filter((file) => included(file.path));
+  const key = simple ? `simple:${release.tag}` : release.tag;
+  if (warmJobs.has(key)) return warmJobs.get(key);
+  const files = [...release.paths.values()].filter((file) =>
+    included(file.path) && !(simple && file.path.startsWith("vendor/")));
   // 页面刚加载过的文件优先复用 HTTP 缓存；确实没有或校验失败时再强制重下。
   const job = pool(files, (file) =>
     saveAsset(file, release).catch(() => saveAsset(file, release, true)).catch(() => {}))
-    .finally(() => warmJobs.delete(release.tag));
-  warmJobs.set(release.tag, job);
+    .finally(() => warmJobs.delete(key));
+  warmJobs.set(key, job);
   return job;
 }
 
@@ -253,6 +255,6 @@ self.addEventListener("message", (event) => {
     if (priority.length) {
       await pool(priority, (file) => saveAsset(file, release).catch(() => {}));
     }
-    await warmRelease(release);
+    await warmRelease(release, data.simple);
   }));
 });

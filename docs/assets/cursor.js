@@ -1,4 +1,4 @@
-/* Rigid fine-pointer cursor shared by every full page, including hybrid touch devices. */
+/* Rigid fine-pointer cursor shared by both editions, including hybrid touch devices. */
 (function () {
   "use strict";
 
@@ -216,7 +216,7 @@
 
   function isOverlayOpen(element) {
     if (!isOverlayCandidate(element) || !element.isConnected) return false;
-    if (element.matches(":popover-open")) return true;
+    if (element.showPopover && element.matches(":popover-open")) return true;
     if (element.hasAttribute("open") || element.open === true || element.isOpen === true) return true;
     if (element.classList.contains("lightbox")) return !element.hidden;
     if (element.getClientRects().length === 0) return false;
@@ -288,7 +288,7 @@
 
   function deepElementAtPoint(x, y) {
     var hit = document.elementFromPoint(x, y);
-    for (var depth = 0; hit && hit.shadowRoot && depth < 8; depth++) {
+    for (var depth = 0; hit && hit.shadowRoot && hit.shadowRoot.elementFromPoint && depth < 8; depth++) {
       var inner = hit.shadowRoot.elementFromPoint(x, y);
       if (!inner || inner === hit) break;
       hit = inner;
@@ -602,7 +602,7 @@
       return;
     }
     if (event.pointerType !== "mouse" && event.pointerType !== "pen") return;
-    if (event.sourceCapabilities?.firesTouchEvents) return;
+    if (event.sourceCapabilities && event.sourceCapabilities.firesTouchEvents) return;
     showForPointer(event);
   }, { passive: true });
 

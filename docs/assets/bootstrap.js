@@ -17,6 +17,7 @@
   var FIRST_LOAD_KEY = "hs-first-load-state";
   var boot = window.hsBoot = {
     active: true,
+    internalNavigation: edition === "simple" && isInternalNavigation(),
     limit: limit,
     page: null,
     waitFor: function (work) {
@@ -324,6 +325,7 @@
             if (!file || !file.path || !file.hash) continue;
             // 与 sw.js 的 excluded 保持一致：这些文件永远不会进入静态缓存。
             if (/^(?:\.nojekyll|CNAME|manifest\.json|version\.json|sw\.js)$/.test(file.path)) continue;
+            if (edition === "simple" && file.path.indexOf("vendor/") === 0) continue;
             counted += 1;
             var url = new URL(file.path, scope);
             url.searchParams.set("hs-sha256", file.hash);
@@ -346,6 +348,7 @@
       var message = { type: type };
       if (type === "hs-warm") {
         message.tag = version.slice(1);
+        message.simple = edition === "simple";
         message.paths = [location.pathname];
         // These can finish before the worker controls the page, including the browser's favicon request.
         ["assets/splash.css", "assets/bootstrap.js", "assets/icon.svg"].forEach(function (file) {
@@ -421,6 +424,16 @@
     if (pending.length) return limit(Promise.all(pending), 400).catch(function () {});
   }
 
+  // 简版通过新文档切页。与完整版一样，内部跳转及历史恢复不重新开场，也不增加访问量。
+  function isInternalNavigation() {
+    var perf = window.performance;
+    var nav = perf && perf.getEntriesByType && perf.getEntriesByType("navigation")[0];
+    var type = nav ? nav.type : perf && perf.navigation && perf.navigation.type;
+    if (type === "back_forward" || type === 2) return true;
+    if (type === "reload" || type === 1) return false;
+    return document.referrer.indexOf(base) === 0;
+  }
+
   // 简版和静态页需要跨文档跳转。只让同标签页的下一次目标导航跳过标题动画。
   function continueLoad() {
     try {
@@ -435,7 +448,7 @@
 
   /* 浏览器开场与资源加载并行。App 在原生检查更新前已经播过开场。 */
   function playSplashIntro(splash) {
-    if (continueLoad() || inApp || prefersReducedMotion()) return Promise.resolve();
+    if (continueLoad() || boot.internalNavigation || inApp || prefersReducedMotion()) return Promise.resolve();
     splash.classList.add("is-intro");
     return new Promise(function (resolve) {
       window.setTimeout(resolve, 500);
@@ -488,12 +501,13 @@
     var styles = [];
     if (edition === "full" || edition === "simple") styles.push("assets/footer.css");
     var files = ["assets/content-scrollbar.js"];
+    if (edition === "simple") styles.push("assets/theme.css", "simple/style.css");
     if (needsCaptcha(page)) {
       styles.push("assets/turnstile.css");
       files.push("assets/turnstile.js");
     }
     if (page === "login") files.push("assets/auth-fields.js");
-    var badge = page === "index" || (edition === "simple" && /^(auth|login|publish)$/.test(page));
+    var badge = page === "index";
     if (edition === "full") {
       styles.push("assets/app.css");
       styles.push("assets/cursor.css");
@@ -505,6 +519,12 @@
       if (/^(index|timemachine|publish)$/.test(page)) files.push("simple/content.js");
       if (page === "holidays") files.push("assets/holiday-management.js");
       files.push("simple/core.js");
+      // 光标是站点自绘的原生脚本；纯触屏和减少动态效果的设备无需加载。
+      if (window.MutationObserver && window.matchMedia &&
+          window.matchMedia("(any-pointer: fine) and (prefers-reduced-motion: no-preference)").matches) {
+        styles.push("assets/cursor.css");
+        files.push("assets/cursor.js");
+      }
     }
     if (badge) styles.push("assets/status-widget.css");
     // Page initialization can measure layout, so complete the CSS before running those scripts.

@@ -1,8 +1,11 @@
-/* 登录与注册共用。空值只在提交时提示，输入中的格式问题立即反馈。 */
+/* 登录与注册共用。仅提交时显示错误，输入时只清除已修正的提示。 */
 (function () {
   if (window.hsAuthFields) return;
   window.hsAuthFields = function (email, password, confirm) {
     var fields = [];
+    // 用独立控件保留浏览器的邮箱格式检查，避免 M3E 在失焦时提前标红。
+    var emailCheck = document.createElement("input");
+    emailCheck.type = "email";
     function add(input, empty, check) {
       if (!input) return;
       var field = input.parentNode;
@@ -15,15 +18,22 @@
       row.appendChild(reason);
       if (material) field.parentNode.appendChild(row);
       else field.appendChild(row);
-      // M3E 在 change 时会自动校验 required；改由本表单决定何时检查空值。
+      if (input === email) {
+        input.type = "text";
+        input.setAttribute("inputmode", "email");
+        input.setAttribute("autocapitalize", "none");
+        input.spellcheck = false;
+      }
+      input.removeAttribute("minlength");
       input.required = false;
       input.setAttribute("aria-required", "true");
+      var shown = "";
       function validate(submitting) {
-        var text = "";
-        if (!field.hidden) {
-          if (input.value) text = check(input.value);
-          else if (submitting) text = empty;
-        }
+        if (!submitting && !shown) return true;
+        var error = field.hidden ? "" : input.value ? check(input.value) : empty;
+        // 改完空值后即使格式仍有误，也要等下一次提交才显示新的原因。
+        var text = submitting || error === shown ? error : "";
+        shown = text;
         input.setCustomValidity(text);
         if (material) field.notifyControlStateChange(true);
         input.setAttribute("aria-invalid", text ? "true" : "false");
@@ -43,7 +53,9 @@
     }
 
     var checkEmail = add(email, "请输入邮箱。", function (value) {
-      return email.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? "请输入有效的邮箱地址。" : "";
+      value = value.trim();
+      emailCheck.value = value;
+      return emailCheck.validity.typeMismatch || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value) ? "请输入有效的邮箱地址。" : "";
     });
     add(password, "请输入密码。", function (value) {
       return confirm && !confirm.parentNode.hidden && value.length < 8 ? "密码至少需要 8 位。" : "";

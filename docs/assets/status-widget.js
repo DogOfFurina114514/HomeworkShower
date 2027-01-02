@@ -69,7 +69,7 @@
       var opts = options;
       if (controller) {
         if (typeof options === "boolean") opts = { capture: options, signal: controller.signal };
-        else opts = { ...(options || {}), signal: controller.signal };
+        else opts = Object.assign({}, options, { signal: controller.signal });
       }
       target.addEventListener(type, handler, opts);
     };
