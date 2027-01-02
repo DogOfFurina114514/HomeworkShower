@@ -1,10 +1,10 @@
 {
-  "webVersion": "61",
-  "webVersionCode": 61,
-  "assetVersion": "v137",
+  "webVersion": "62",
+  "webVersionCode": 62,
+  "assetVersion": "v138",
   "updatedAt": "2027-01-02",
   "entry": "index.html",
-  "webNote": "网页热更新 61：简版使用原生控件对齐完整版的看板、时光机、个人中心、账号验证和发布页面，支持跨批次待完成作业、权限与访问统计刷新和深色模式。两版登录注册均在提交后提示输入错误，改正后即时消除。资源 v137。",
+  "webNote": "网页热更新 62：简版保留标题旁的「简版」标签，将「重试完整版」改为独立按钮，跳转时保留当前页面及查询参数。资源 v138。",
   "note": "webVersionCode 只增不减，用于网页资源增量更新。apkVersionCode 决定是否提示装新包。",
   "sources": [
     "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/DogOfFurina114514/HomeworkShower/main/docs/",
